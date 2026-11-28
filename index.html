@@ -296,6 +296,9 @@
             display: flex; flex-direction: column; gap: 20px;
             overflow-y: auto; min-height: 380px; max-height: 420px;
         }
+        /* v3.8.1: in a conversation the window uses the screen — wider, and as tall as the viewport allows. */
+        #winn-container:not(.intro) { max-width: 920px; }
+        #winn-container:not(.intro) .winn-messages { max-height: max(420px, calc(100vh - 260px)); }
         .session-marker {
             display: flex; align-items: center; gap: 12px;
         }
@@ -2836,7 +2839,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.8.0';
+window.APP_VERSION = 'v3.8.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
