@@ -402,6 +402,9 @@
         .attach-chip { position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; border: 0.5px solid var(--border-accent); }
         .attach-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .attach-chip .x { position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; border-radius: 50%; background: rgba(12,21,38,0.9); color: #fff; font-size: 12px; line-height: 16px; text-align: center; cursor: pointer; }
+        .attach-chip.doc { width: auto; max-width: 280px; display: flex; align-items: center; gap: 8px; padding: 0 26px 0 12px; font-size: 12px; color: var(--text-main); background: var(--bg-surface); }
+        .attach-chip.doc .doc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .attach-chip.doc .doc-meta { color: var(--text-muted); white-space: nowrap; }
         .attach-hint { display: none; margin-top: 10px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
         #winn-container.intro.authed .attach-hint { display: block; }
         .discuss-hint { display: none; margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--accent-pale); background: rgba(201,162,39,0.08); border: 1px solid rgba(201,162,39,0.4); border-radius: 10px; padding: 10px 14px; }
@@ -644,15 +647,15 @@
             </div>
             <div class="discuss-hint" id="discussHint">Your advisor's comment is in the box below. Add what you make of it where the cursor is, then send.</div>
             <div class="input-row">
-                <button type="button" class="attach-btn" id="attachBtn" title="Bring an image — a slide, a screenshot, a photo" onclick="document.getElementById('attachInput').click()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
-                <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none" onchange="handleAttachSelect(event)">
+                <button type="button" class="attach-btn" id="attachBtn" title="Bring a slide, a screenshot, or a whole document (PDF)" onclick="document.getElementById('attachInput').click()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
+                <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple style="display:none" onchange="handleAttachSelect(event)">
                 <textarea class="winn-input" id="founderInput" placeholder="An idea, a product or service, a company you're years in, a pivot you're weighing, a problem you can't crack. A few lines, however rough — paste what you've got…" rows="1"></textarea>
                 <button class="send-btn" id="sendBtn" onclick="sendMessage()">
                     <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                 </button>
             </div>
             <div class="attach-chips" id="attachChips"></div>
-            <div class="attach-hint" id="attachHint">Bringing a deck or doc? Paste a screenshot or paste the text &mdash; images also attach with the clip.</div>
+            <div class="attach-hint" id="attachHint">Bringing a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too.</div>
             <div class="starter-block">
                 <div class="starter-lead">Not sure where to start? Builders often begin with one of these:</div>
                 <div class="starter-chips" id="starterChips">
@@ -2515,6 +2518,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const div = document.createElement('div');
             div.className = `msg ${isWinn ? 'winn' : 'user'}`;
             if (!animate) div.style.animation = 'none';
+            // v3.8.0: a document's saved text copy stays in the conversation for Winn; show only its marker.
+            if (!isWinn && typeof text === 'string') text = text.replace(/\n?<<<DOCUMENT[^\n]*\n[\s\S]*?\nEND DOCUMENT>>>/g, '').trimEnd();
             div.innerHTML = `
                 <span class="msg-label">${isWinn ? 'Winn' : escapeHtml(name)}</span>
                 <div class="msg-bubble">${isWinn ? wvMd(text) : escapeHtml(text).replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>')}</div>
@@ -2541,9 +2546,60 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
 
         // ── IMAGE INTAKE (registered builders bring a slide / screenshot / photo) ──
         let pendingAttachments = []; // { media_type, data (base64), url (data URL for preview) }
-        const ATTACH_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+        const ATTACH_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
         const ATTACH_MAX = 2;
         const ATTACH_MAX_BYTES = 5 * 1024 * 1024;
+        // v3.8.0: a whole document (PDF). The file rides one message; its text is copied
+        // here in the browser and saved into the conversation so Winn keeps working from it.
+        const PDF_MAX_BYTES = 10 * 1024 * 1024;
+        const PDF_MAX_PAGES = 100;
+        const PDF_TEXT_MAX = 60000;
+        const PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+        let _pdfjsP = null;
+        function loadPdfJs() {
+            if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+            if (!_pdfjsP) {
+                _pdfjsP = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = PDFJS_BASE + 'pdf.min.js';
+                    s.onload = () => {
+                        try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js'; resolve(window.pdfjsLib); }
+                        catch (e) { reject(e); }
+                    };
+                    s.onerror = () => { _pdfjsP = null; reject(new Error('pdf.js did not load')); };
+                    document.head.appendChild(s);
+                });
+            }
+            return _pdfjsP;
+        }
+        function bufToBase64(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            return btoa(bin);
+        }
+        async function readPdf(file) {
+            const buf = await file.arrayBuffer();
+            const b64 = bufToBase64(buf);
+            let pages = 0, text = '';
+            try {
+                const lib = await loadPdfJs();
+                const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+                pages = doc.numPages;
+                const parts = [];
+                for (let i = 1; i <= Math.min(pages, PDF_MAX_PAGES); i++) {
+                    const pg = await doc.getPage(i);
+                    const tc = await pg.getTextContent();
+                    const t = tc.items.map(it => (it.str || '') + (it.hasEOL ? '\n' : ' ')).join('')
+                        .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                    parts.push('--- Page ' + i + ' ---\n' + t);
+                }
+                text = parts.join('\n\n');
+                if (text.replace(/--- Page \d+ ---/g, '').trim() === '') text = '';
+                if (text.length > PDF_TEXT_MAX) text = text.slice(0, PDF_TEXT_MAX) + '\n[text copy cut off here — the document is longer]';
+            } catch (e) { /* no text copy; the file itself still goes to Winn */ }
+            return { b64, pages, text };
+        }
         function handleAttachSelect(e) {
             const files = Array.from((e.target && e.target.files) || []);
             addAttachments(files);
@@ -2553,6 +2609,27 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             for (const f of files) {
                 if (pendingAttachments.length >= ATTACH_MAX) break;
                 if (!ATTACH_TYPES.includes(f.type)) continue;
+                if (f.type === 'application/pdf') {
+                    if (pendingAttachments.some(a => a.media_type === 'application/pdf')) { addMsg('winn', "One document at a time — send this one, then bring the next."); continue; }
+                    if (f.size > PDF_MAX_BYTES) { addMsg('winn', "That PDF is over 10 MB — can you bring a smaller version, or just the pages you're working on?"); continue; }
+                    const entry = { media_type: 'application/pdf', data: null, name: (f.name || 'document.pdf').slice(0, 120), pages: 0, text: '', loading: true };
+                    pendingAttachments.push(entry);
+                    renderAttachChips();
+                    readPdf(f).then(r => {
+                        if (r.pages > PDF_MAX_PAGES) {
+                            pendingAttachments = pendingAttachments.filter(a => a !== entry);
+                            addMsg('winn', "That document runs past " + PDF_MAX_PAGES + " pages — bring the part you're working on.");
+                        } else {
+                            entry.data = r.b64; entry.pages = r.pages; entry.text = r.text; entry.loading = false;
+                        }
+                        renderAttachChips();
+                    }).catch(() => {
+                        pendingAttachments = pendingAttachments.filter(a => a !== entry);
+                        addMsg('winn', "I couldn't open that PDF. Try saving it again as a PDF, or paste the text.");
+                        renderAttachChips();
+                    });
+                    continue;
+                }
                 if (f.size > ATTACH_MAX_BYTES) { addMsg('winn', "That image is over 5 MB — can you bring a smaller one?"); continue; }
                 const reader = new FileReader();
                 reader.onload = () => {
@@ -2573,9 +2650,17 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             pendingAttachments.forEach((a, i) => {
                 const chip = document.createElement('div');
                 chip.className = 'attach-chip';
-                const img = document.createElement('img');
-                img.src = a.url;
-                chip.appendChild(img);
+                if (a.media_type === 'application/pdf') {
+                    chip.className = 'attach-chip doc';
+                    const nm = document.createElement('span'); nm.className = 'doc-name'; nm.textContent = a.name;
+                    const mt = document.createElement('span'); mt.className = 'doc-meta';
+                    mt.textContent = a.loading ? 'reading…' : (a.pages ? a.pages + (a.pages === 1 ? ' page' : ' pages') : 'PDF');
+                    chip.appendChild(nm); chip.appendChild(mt);
+                } else {
+                    const img = document.createElement('img');
+                    img.src = a.url;
+                    chip.appendChild(img);
+                }
                 const x = document.createElement('span');
                 x.className = 'x'; x.textContent = '×'; x.title = 'Remove';
                 x.onclick = () => { pendingAttachments.splice(i, 1); renderAttachChips(); };
@@ -2614,8 +2699,15 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 if (pastedText.trim()) return;
                 const items = (e.clipboardData && e.clipboardData.items) || [];
                 const imgs = [];
-                for (const it of items) { if (it.kind === 'file' && it.type && it.type.indexOf('image/') === 0) { const f = it.getAsFile(); if (f) imgs.push(f); } }
+                for (const it of items) { if (it.kind === 'file' && it.type && (it.type.indexOf('image/') === 0 || it.type === 'application/pdf')) { const f = it.getAsFile(); if (f) imgs.push(f); } }
                 if (imgs.length) { e.preventDefault(); addAttachments(imgs); }
+            });
+            // v3.8.0: drop a file (an image or a PDF) onto the composer.
+            input.addEventListener('dragover', function(e) { if (authToken) e.preventDefault(); });
+            input.addEventListener('drop', function(e) {
+                if (!authToken) return;
+                const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => ATTACH_TYPES.includes(f.type));
+                if (fs.length) { e.preventDefault(); addAttachments(fs); }
             });
         }
 
@@ -2625,6 +2717,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const text = input.value.trim();
             const hasAttach = !!authToken && pendingAttachments.length > 0;
             if ((!text && !hasAttach) || thinking) return;
+            if (hasAttach && pendingAttachments.some(a => a.loading)) return; // v3.8.0: still reading the PDF
 
             exitIntro();
             input.value = ''; input.style.height = 'auto';
@@ -2632,12 +2725,16 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             { const dh = document.getElementById('discussHint'); if (dh) dh.style.display = 'none'; }
             thinking = true; btn.disabled = true;
 
-            const imageUrls = hasAttach ? pendingAttachments.map(a => a.url) : null;
-            const outAttachments = hasAttach ? pendingAttachments.map(a => ({ media_type: a.media_type, data: a.data })) : undefined;
-            const sendText = text || (hasAttach ? "Here's what I'm bringing you — take a look." : '');
+            const pdfAtt = hasAttach ? pendingAttachments.find(a => a.media_type === 'application/pdf') : null;
+            const imageUrls = hasAttach ? pendingAttachments.filter(a => a.url).map(a => a.url) : null;
+            const outAttachments = hasAttach ? pendingAttachments.map(a => a.media_type === 'application/pdf'
+                ? { media_type: a.media_type, data: a.data, name: a.name, pages: a.pages, text: a.text }
+                : { media_type: a.media_type, data: a.data }) : undefined;
+            const sendText = text || (pdfAtt ? "Here's the whole document — take a look." : (hasAttach ? "Here's what I'm bringing you — take a look." : ''));
             clearAttachments();
 
-            addMsg('user', text, true, imageUrls);
+            const shownText = pdfAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + pdfAtt.name + (pdfAtt.pages ? ', ' + pdfAtt.pages + (pdfAtt.pages === 1 ? ' page' : ' pages') : '') + ']' : text;
+            addMsg('user', shownText, true, imageUrls && imageUrls.length ? imageUrls : null);
             history.push({ role: 'user', content: sendText });
             showTyping();
 
@@ -2694,7 +2791,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
 
                 if (!res.ok) {
                     addMsg('winn', hasAttach
-                        ? "I couldn't take that image in. Try a smaller screenshot — or paste the text itself and I'll work from that."
+                        ? "I couldn't take that in. Try a smaller file — or paste the text itself and I'll work from that."
                         : "Something went wrong on my end. Try again in a moment.");
                     history.pop();
                 } else {
@@ -2739,7 +2836,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.7.1';
+window.APP_VERSION = 'v3.8.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
