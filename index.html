@@ -628,7 +628,7 @@
             <button class="btn btn-primary" onclick="startNewSession()">Start a new conversation</button>
             <button class="btn btn-ghost" onclick="signOut()">Sign out</button>
         </div>
-        <div class="trust-strip">What you bring stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
+        <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
     </div>
 
     <!-- PANEL: A SHARED TAKEAWAY (V3 v1 R1) — owner or advisor view -->
@@ -685,7 +685,7 @@
             </div>
             <div class="discuss-hint" id="discussHint">Your advisor's comment is in the box below. Add what you make of it where the cursor is, then send.</div>
             <div class="input-row">
-                <button type="button" class="attach-btn" id="attachBtn" title="Bring a slide, a screenshot, or a whole document (PDF)" onclick="document.getElementById('attachInput').click()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
+                <button type="button" class="attach-btn" id="attachBtn" title="Attach a slide, a screenshot, or a whole document (PDF)" onclick="document.getElementById('attachInput').click()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
                 <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple style="display:none" onchange="handleAttachSelect(event)">
                 <textarea class="winn-input" id="founderInput" placeholder="An idea, a product or service, a company you're years in, a pivot you're weighing, a problem you can't crack. A few lines, however rough — paste what you've got…" rows="1"></textarea>
                 <button class="send-btn" id="sendBtn" onclick="sendMessage()">
@@ -693,7 +693,7 @@
                 </button>
             </div>
             <div class="attach-chips" id="attachChips"></div>
-            <div class="attach-hint" id="attachHint">Bringing a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too.</div>
+            <div class="attach-hint" id="attachHint">Working on a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too.</div>
             <div class="starter-block">
                 <div class="starter-lead">Not sure where to start? Builders often begin with one of these:</div>
                 <div class="starter-chips" id="starterChips">
@@ -717,7 +717,7 @@
                     <a href="privacy.html" title="Nothing is published. You decide who sees what.">Yours to keep</a>
                 </div>
             </div>
-            <div class="trust-strip">What you bring stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
+            <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
             <div class="winn-contact">Questions? <a href="mailto:winn@winntelligence.ai">winn@winntelligence.ai</a></div>
         </div>
     </div>
@@ -2813,15 +2813,15 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 if (pendingAttachments.length >= ATTACH_MAX) break;
                 if (!ATTACH_TYPES.includes(f.type)) continue;
                 if (f.type === 'application/pdf') {
-                    if (pendingAttachments.some(a => a.media_type === 'application/pdf')) { addMsg('winn', "One document at a time — send this one, then bring the next."); continue; }
-                    if (f.size > PDF_MAX_BYTES) { addMsg('winn', "That PDF is over 10 MB — can you bring a smaller version, or just the pages you're working on?"); continue; }
+                    if (pendingAttachments.some(a => a.media_type === 'application/pdf')) { addMsg('winn', "One document at a time — send this one, then attach the next."); continue; }
+                    if (f.size > PDF_MAX_BYTES) { addMsg('winn', "That PDF is over 10 MB — can you attach a smaller version, or just the pages you're working on?"); continue; }
                     const entry = { media_type: 'application/pdf', data: null, name: (f.name || 'document.pdf').slice(0, 120), pages: 0, text: '', loading: true };
                     pendingAttachments.push(entry);
                     renderAttachChips();
                     readPdf(f).then(r => {
                         if (r.pages > PDF_MAX_PAGES) {
                             pendingAttachments = pendingAttachments.filter(a => a !== entry);
-                            addMsg('winn', "That document runs past " + PDF_MAX_PAGES + " pages — bring the part you're working on.");
+                            addMsg('winn', "That document runs past " + PDF_MAX_PAGES + " pages — attach just the part you're working on.");
                         } else {
                             entry.data = r.b64; entry.pages = r.pages; entry.text = r.text; entry.loading = false;
                         }
@@ -2833,7 +2833,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     });
                     continue;
                 }
-                if (f.size > ATTACH_MAX_BYTES) { addMsg('winn', "That image is over 5 MB — can you bring a smaller one?"); continue; }
+                if (f.size > ATTACH_MAX_BYTES) { addMsg('winn', "That image is over 5 MB — can you attach a smaller one?"); continue; }
                 const reader = new FileReader();
                 reader.onload = () => {
                     const res = reader.result || '';
@@ -2933,7 +2933,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const outAttachments = hasAttach ? pendingAttachments.map(a => a.media_type === 'application/pdf'
                 ? { media_type: a.media_type, data: a.data, name: a.name, pages: a.pages, text: a.text }
                 : { media_type: a.media_type, data: a.data }) : undefined;
-            const sendText = text || (pdfAtt ? "Here's the whole document — take a look." : (hasAttach ? "Here's what I'm bringing you — take a look." : ''));
+            const sendText = text || (pdfAtt ? "Here's the whole document — take a look." : (hasAttach ? "Here's what I'm working on — take a look." : ''));
             clearAttachments();
 
             const shownText = pdfAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + pdfAtt.name + (pdfAtt.pages ? ', ' + pdfAtt.pages + (pdfAtt.pages === 1 ? ' page' : ' pages') : '') + ']' + (pdfAtt.text ? '\n<<<DOCUMENT ' + pdfAtt.name + '\n' + pdfAtt.text + '\nEND DOCUMENT>>>' : '') : text;
@@ -3039,7 +3039,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.9.1';
+window.APP_VERSION = 'v3.9.2';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
