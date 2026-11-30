@@ -179,6 +179,14 @@
         .msg-keep { display: flex; gap: 16px; flex-wrap: wrap; margin: 1px 2px 0; }
         .msg-keep button { background: none; border: 0; padding: 2px 0; color: var(--text-hint); font-family: var(--font); font-size: 11.5px; letter-spacing: 0.02em; cursor: pointer; transition: color 0.15s; }
         .msg-keep button:hover:not(:disabled) { color: var(--accent-pale); }
+        /* v3.10.0: the pages Winn read or cited, under its reply */
+        .msg-sources { margin-top: 14px; padding-top: 10px; border-top: 0.5px solid var(--border-soft, rgba(157,176,206,0.14)); font-size: 12.5px; }
+        .msg-sources .ms-h { color: var(--text-hint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px; }
+        .msg-sources ol { margin: 0; padding-left: 18px; }
+        .msg-sources li { margin: 3px 0; color: var(--text-hint); overflow-wrap: anywhere; }
+        .msg-sources a { color: var(--accent-light, #E0C158); text-decoration: none; }
+        .msg-sources a:hover { text-decoration: underline; }
+        .msg-sources .ms-host { margin-left: 6px; color: var(--text-hint); font-size: 11.5px; }
         .msg-keep button.done { color: var(--accent); cursor: pointer; }
         .msg-keep button:disabled { cursor: default; }
         #takeaways-section { display: none; margin-top: 6px; }
@@ -693,7 +701,7 @@
                 </button>
             </div>
             <div class="attach-chips" id="attachChips"></div>
-            <div class="attach-hint" id="attachHint">Working on a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too.</div>
+            <div class="attach-hint" id="attachHint">Working on a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too, and you can paste a link for Winn to read.</div>
             <div class="starter-block">
                 <div class="starter-lead">Not sure where to start? Builders often begin with one of these:</div>
                 <div class="starter-chips" id="starterChips">
@@ -2562,7 +2570,46 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         const DOC_KINDS = { takeaway: 'Takeaway', brief: 'Brief', 'next-steps': 'Next steps', summary: 'Summary', outline: 'Outline', frame: 'Frame', draft: 'Draft' };
         const DOC_ICON = '<svg width="16" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"></path><path d="M14 2v6h6"></path><path d="M9 13h8M9 17h6"></path></svg>';
         function docKindLabel(k) { k = String(k || '').trim().toLowerCase().replace(/\s+/g, '-'); return DOC_KINDS[k] || 'Document'; }
+        // v3.10.0: winn-api V3.9.0 appends "<<<SOURCES / - Title (url) / END SOURCES>>>" when
+        // Winn searched or read a link. Parsed at display time; the saved message is unchanged.
+        const SOURCES_RE = /\n*<<<SOURCES\n([\s\S]*?)\nEND SOURCES>>>[ \t]*/;
+        function splitSources(text) {
+            text = String(text || '');
+            const m = text.match(SOURCES_RE);
+            if (!m) return { text, sources: [] };
+            const sources = [];
+            m[1].split('\n').forEach(line => {
+                const lm = line.match(/^- (.*) \((https?:\/\/[^\s]+)\)$/);
+                if (lm) sources.push({ title: lm[1].trim(), url: lm[2] });
+            });
+            return { text: (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+$/, ''), sources };
+        }
+        function sourcesAsText(sources) {
+            return sources.length ? '\n\nSources:\n' + sources.map(x => '- ' + x.title + ' \u2014 ' + x.url).join('\n') : '';
+        }
+        function sourcesEl(sources) {
+            const box = document.createElement('div');
+            box.className = 'msg-sources';
+            const h = document.createElement('div'); h.className = 'ms-h'; h.textContent = 'Sources';
+            const ol = document.createElement('ol');
+            sources.forEach(x => {
+                if (!/^https?:\/\//i.test(x.url)) return;
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+                a.textContent = x.title || x.url;
+                li.appendChild(a);
+                let host = '';
+                try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch (_e) {}
+                if (host && host !== x.title) { const hs = document.createElement('span'); hs.className = 'ms-host'; hs.textContent = host; li.appendChild(hs); }
+                ol.appendChild(li);
+            });
+            box.append(h, ol);
+            return box;
+        }
         function cleanDocMarkers(text) {
+            const _sp = splitSources(text);
+            text = _sp.text + sourcesAsText(_sp.sources);
             return String(text || '')
                 .replace(new RegExp('<<<WINN DOC\\s*(?:\\[[^\\]\\n]{1,24}\\]|(?:' + WINN_DOC_KINDS + ')\\b)?\\s*:?[ \\t]*([^\\n]*)\\n', 'gi'), (m, t) => (t.trim() ? '## ' + t.trim() + '\n\n' : ''))
                 .replace(/\n?END WINN DOC>>>/g, '');
@@ -2714,12 +2761,16 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 const bm = text.match(/\[brought a document: ([^\]\n]+)\]( \(no text could be copied from it\))?/);
                 if (bm) { broughtLabel = bm[1].trim(); text = text.replace(bm[0], '').trimEnd(); }
             }
+            const rawText = text; // v3.10.0: the exact saved message (Save must match it)
+            let winnSources = [];
+            if (isWinn && typeof text === 'string') { const _sp = splitSources(text); text = _sp.text; winnSources = _sp.sources; }
             const hasWinnDoc = isWinn && typeof text === 'string' && text.indexOf('<<<WINN DOC') !== -1;
             div.innerHTML = `
                 <span class="msg-label">${isWinn ? 'Winn' : escapeHtml(name)}</span>
                 <div class="msg-bubble">${isWinn ? (hasWinnDoc ? '' : wvMd(text)) : escapeHtml(text).replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>')}</div>
             `;
             if (hasWinnDoc) renderWinnDocs(div.querySelector('.msg-bubble'), text);
+            if (winnSources.length) div.querySelector('.msg-bubble').appendChild(sourcesEl(winnSources));
             if (broughtLabel) {
                 const nm = broughtLabel.replace(/, \d+ pages?$/, '');
                 const pages = (broughtLabel.match(/, (\d+ pages?)$/) || [])[1] || '';
@@ -2731,7 +2782,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 const _b = div.querySelector('.msg-bubble');
                 images.forEach(src => { const im = document.createElement('img'); im.className = 'msg-img'; im.src = src; _b.appendChild(im); });
             }
-            if (isWinn && keepable) addKeepRow(div, text);
+            if (isWinn && keepable) addKeepRow(div, rawText);
             const el = document.getElementById('messages');
             el.appendChild(div);
             el.scrollTop = el.scrollHeight;
@@ -3039,7 +3090,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.9.2';
+window.APP_VERSION = 'v3.10.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
