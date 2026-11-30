@@ -233,6 +233,36 @@
         .md ul, .md ol { margin: 4px 0; padding-left: 22px; }
         .md li { margin: 2px 0; }
         .md code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; background: rgba(157,176,206,0.12); border-radius: 4px; padding: 0 4px; }
+        /* ── v3.9.0 THE DOCUMENT PANEL: a document arrives as a card; click it to open it beside the chat ── */
+        .doc-card { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; margin: 10px 0 4px; padding: 11px 14px; background: var(--bg-main); border: 0.5px solid var(--border-accent); border-radius: 10px; color: var(--text-main); font-family: var(--font); text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+        .doc-card:hover, .doc-card.active { border-color: var(--accent); background: rgba(201,162,39,0.06); }
+        .doc-card-icon { flex: 0 0 auto; width: 34px; height: 40px; border: 0.5px solid var(--border-accent); border-radius: 5px; display: flex; align-items: center; justify-content: center; color: var(--accent); }
+        .doc-card-text { min-width: 0; }
+        .doc-card-title { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text-main); overflow-wrap: anywhere; }
+        .doc-card-meta { display: block; font-size: 11.5px; color: var(--text-muted); margin-top: 3px; letter-spacing: 0.02em; }
+        .msg.user .doc-card { margin-left: auto; }
+        #doc-panel { position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: min(600px, 46vw); background: var(--bg-surface); border-left: 0.5px solid var(--border-accent); box-shadow: -12px 0 32px rgba(0,0,0,0.35); z-index: 60; display: flex; flex-direction: column; transform: translateX(105%); visibility: hidden; transition: transform 0.2s ease-out, visibility 0.2s; }
+        body.doc-open #doc-panel { transform: none; visibility: visible; }
+        body.doc-open { padding-right: min(600px, 46vw); }
+        .dp-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 12px; border-bottom: 0.5px solid var(--border-accent); }
+        .dp-titles { flex: 1; min-width: 0; }
+        .dp-kind { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+        .dp-title { font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text-main); margin-top: 4px; overflow-wrap: anywhere; }
+        .dp-close { background: none; border: 0; color: var(--text-muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 7px; border-radius: 6px; font-family: var(--font); }
+        .dp-close:hover { color: var(--accent-pale); background: rgba(201,162,39,0.08); }
+        .dp-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 0.5px solid var(--border-accent); }
+        .dp-bar button { background: none; border: 0; padding: 2px 0; color: var(--text-muted); font-family: var(--font); font-size: 12.5px; cursor: pointer; }
+        .dp-bar button:hover:not(:disabled) { color: var(--accent-pale); }
+        .dp-bar button.done { color: var(--accent); }
+        .dp-bar button:disabled { opacity: 0.4; cursor: default; }
+        .dp-ver { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--text-muted); }
+        .dp-note { font-size: 12px; line-height: 1.5; color: var(--text-muted); padding: 10px 22px 0; }
+        .dp-body { flex: 1; overflow-y: auto; padding: 18px 22px 28px; font-size: 14.5px; line-height: 1.68; color: var(--text-main); overflow-wrap: anywhere; }
+        .dp-body.plain { white-space: pre-wrap; font-size: 13.5px; }
+        @media (max-width: 1099px) {
+            #doc-panel { width: 100vw; border-left: 0; box-shadow: none; }
+            body.doc-open { padding-right: 0; overflow: hidden; }
+        }
         @media (max-width: 820px) {
             .sh-grid { display: block; }
             .sh-tabs { display: flex; }
@@ -852,6 +882,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         }
 
         function showPanel(id) {
+            closeDocPanel();
             document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
             document.getElementById('winn-container').classList.remove('active');
             if (id === 'winn') {
@@ -1880,14 +1911,14 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         function forgetSaved(oid) {
             try { const m = savedMap(); Object.keys(m).forEach(k => { if (m[k] === oid) delete m[k]; }); localStorage.setItem(SAVED_KEY, JSON.stringify(m)); } catch (e) {}
         }
-        async function saveTakeaway(b, text) {
+        async function saveTakeaway(b, text, title) {
             if (b.classList.contains('done')) { if (b.dataset.oid) openShared(b.dataset.oid); return; }
             if (b.disabled) return;
             if (!authToken || !currentSession || !currentSession.id) { keepFlash(b, 'Sign in to save'); return; }
             b.disabled = true; b.textContent = 'Saving…';
             try {
                 await ensureFreshToken();
-                const res = await wvRpc('save_takeaway', { p_session_id: currentSession.id, p_content: text, p_title: null });
+                const res = await wvRpc('save_takeaway', { p_session_id: currentSession.id, p_content: text, p_title: title || null });
                 if (!res.ok) throw new Error('save failed');
                 let oid = null;
                 try { oid = await res.json(); } catch (e2) {}
@@ -1908,9 +1939,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 b.onclick = () => fn(b);
                 row.appendChild(b);
             };
-            mk('Copy', (b) => copyTakeaway(b, text));
-            mk('Download', () => downloadTakeaway(text));
-            if (authToken) mk('Save as takeaway', (b) => saveTakeaway(b, text));
+            mk('Copy', (b) => copyTakeaway(b, cleanDocMarkers(text)));
+            mk('Download', () => downloadTakeaway(cleanDocMarkers(text), firstDocTitle(text)));
+            if (authToken) mk('Save as takeaway', (b) => saveTakeaway(b, text, firstDocTitle(text)));
             const known = (authToken && currentSession && currentSession.id) ? savedMap()[currentSession.id + '|' + textKey(text)] : null;
             if (known) { const sb = row.lastChild; sb.classList.add('done'); sb.textContent = 'Saved \u00b7 Open'; sb.dataset.oid = known; }
             msgDiv.appendChild(row);
@@ -1941,8 +1972,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 if (!res.ok) return null;
                 const rows = await res.json();
                 const txt = rows && rows[0] && rows[0].content && rows[0].content.text;
-                if (txt) takeawayText[id] = txt;
-                return txt || null;
+                if (txt) takeawayText[id] = cleanDocMarkers(txt);
+                return txt ? takeawayText[id] : null;
             } catch (e) { return null; }
         }
         function renderTakeaways() {
@@ -2240,7 +2271,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 return;
             }
             obj.prevSeen = seenMap()[id] || null;
-            const text = (obj.content && obj.content.text) || '';
+            const text = cleanDocMarkers((obj.content && obj.content.text) || '');
             if (text && obj.is_owner) takeawayText[id] = text;
 
             const banner = wvEl('div', 'sh-banner');
@@ -2520,6 +2551,150 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             openAnon();
         }
 
+        // ── v3.9.0 THE DOCUMENT PANEL ──
+        // Winn wraps a document in <<<WINN DOC [kind]: Title … END WINN DOC>>>. The page shows a card;
+        // clicking it opens the document in a panel beside the chat. Versions are earlier documents with
+        // the same title in this conversation (no new storage). A document the builder brought gets a card too.
+        const WINN_DOC_RE = /<<<WINN DOC(?:\s*\[([^\]\n]{1,24})\])?\s*:[ \t]*([^\n]*)\n([\s\S]*?)\n?END WINN DOC>>>/g;
+        const DOC_KINDS = { takeaway: 'Takeaway', brief: 'Brief', 'next-steps': 'Next steps', summary: 'Summary', outline: 'Outline', frame: 'Frame', draft: 'Draft' };
+        const DOC_ICON = '<svg width="16" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"></path><path d="M14 2v6h6"></path><path d="M9 13h8M9 17h6"></path></svg>';
+        function docKindLabel(k) { k = String(k || '').trim().toLowerCase(); return DOC_KINDS[k] || 'Document'; }
+        function cleanDocMarkers(text) {
+            return String(text || '')
+                .replace(/<<<WINN DOC(?:\s*\[[^\]\n]{1,24}\])?\s*:[ \t]*([^\n]*)\n/g, (m, t) => (t.trim() ? '## ' + t.trim() + '\n\n' : ''))
+                .replace(/\n?END WINN DOC>>>/g, '');
+        }
+        function firstDocTitle(text) {
+            WINN_DOC_RE.lastIndex = 0;
+            const m = WINN_DOC_RE.exec(String(text || ''));
+            WINN_DOC_RE.lastIndex = 0;
+            return m ? (m[2] || '').trim() || null : null;
+        }
+        let docRegistry = [];
+        let openDocEntry = null;
+        function docKey(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+        function liveDocs() { docRegistry = docRegistry.filter(e => e.el && e.el.isConnected); return docRegistry; }
+        function makeDocCard(entry, meta) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'doc-card';
+            b.innerHTML = '<span class="doc-card-icon">' + DOC_ICON + '</span><span class="doc-card-text"><span class="doc-card-title"></span><span class="doc-card-meta"></span></span>';
+            b.querySelector('.doc-card-title').textContent = entry.title;
+            b.querySelector('.doc-card-meta').textContent = meta;
+            b.onclick = () => openDocPanel(entry);
+            entry.el = b;
+            return b;
+        }
+        function winnDocCard(title, kind, body, raw) {
+            const entry = { type: 'winn', title: title || 'Document', kind: docKindLabel(kind), key: docKey(title || 'Document'), body, raw };
+            entry.version = liveDocs().filter(e => e.key === entry.key).length + 1;
+            const card = makeDocCard(entry, entry.kind + (entry.version > 1 ? ' · v' + entry.version : ''));
+            docRegistry.push(entry);
+            return card;
+        }
+        // Fill a Winn bubble: text parts as usual, each marked document as a card.
+        function renderWinnDocs(bubble, text) {
+            let last = 0, n = 0, m;
+            WINN_DOC_RE.lastIndex = 0;
+            while ((m = WINN_DOC_RE.exec(text))) {
+                const before = text.slice(last, m.index);
+                if (before.trim()) { const d = document.createElement('div'); d.innerHTML = wvMd(before.trim()); bubble.appendChild(d); }
+                bubble.appendChild(winnDocCard((m[2] || '').trim(), m[1], m[3].replace(/\s+$/, ''), text));
+                last = WINN_DOC_RE.lastIndex;
+                n++;
+            }
+            WINN_DOC_RE.lastIndex = 0;
+            const after = text.slice(last);
+            if (n && after.trim()) { const d = document.createElement('div'); d.innerHTML = wvMd(after.trim()); bubble.appendChild(d); }
+            if (!n) bubble.innerHTML = wvMd(cleanDocMarkers(text)); // a cut-off or malformed marker reads as a normal reply
+        }
+        function ensureDocPanel() {
+            let p = document.getElementById('doc-panel');
+            if (p) return p;
+            p = document.createElement('aside');
+            p.id = 'doc-panel';
+            p.setAttribute('role', 'dialog');
+            p.setAttribute('aria-label', 'Document');
+            document.body.appendChild(p);
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('doc-open')) closeDocPanel(); });
+            return p;
+        }
+        function closeDocPanel() {
+            document.body.classList.remove('doc-open');
+            if (openDocEntry && openDocEntry.el) openDocEntry.el.classList.remove('active');
+            openDocEntry = null;
+        }
+        function docSlug(t) { return String(t || 'document').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'document'; }
+        function openDocPanel(entry) {
+            const p = ensureDocPanel();
+            if (openDocEntry && openDocEntry.el) openDocEntry.el.classList.remove('active');
+            openDocEntry = entry;
+            if (entry.el) entry.el.classList.add('active');
+            p.innerHTML = '';
+            const head = wvEl('div', 'dp-head');
+            const titles = wvEl('div', 'dp-titles');
+            titles.append(wvEl('div', 'dp-kind', entry.type === 'brought' ? 'Your document' : entry.kind), wvEl('div', 'dp-title', entry.title));
+            const x = wvEl('button', 'dp-close', '×');
+            x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = closeDocPanel;
+            head.append(titles, x);
+            const bar = wvEl('div', 'dp-bar');
+            const btn = (label, fn) => { const b = wvEl('button', null, label); b.type = 'button'; b.onclick = () => fn(b); bar.appendChild(b); return b; };
+            const body = wvEl('div', 'dp-body');
+            if (entry.type === 'brought') {
+                const has = !!(entry.body && entry.body.trim());
+                btn('Copy', (b) => copyTakeaway(b, entry.body || '')).disabled = !has;
+                btn('Download', () => {
+                    const blob = new Blob([entry.body || ''], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a'); a.href = url; a.download = docSlug(entry.title) + '_text.txt';
+                    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+                }).disabled = !has;
+                body.classList.add('plain');
+                body.textContent = has ? entry.body : 'No text could be copied from this document.';
+                p.append(head, bar, wvEl('div', 'dp-note', "The text Winn has of your document. The file itself isn't stored."), body);
+            } else {
+                btn('Copy', (b) => copyTakeaway(b, '# ' + entry.title + '\n\n' + entry.body));
+                btn('Download', () => {
+                    const ymd = new Date().toISOString().slice(0, 10);
+                    const blob = new Blob(['# ' + entry.title + '\n\n_' + ymd + '_\n\n' + entry.body + '\n'], { type: 'text/markdown' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a'); a.href = url; a.download = 'winn_' + docSlug(entry.title) + '_' + ymd + '.md';
+                    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+                });
+                if (authToken) {
+                    let shareB = null;
+                    const addShare = (oid) => {
+                        if (shareB || !oid) return;
+                        shareB = btn('Share with my advisor', () => { closeDocPanel(); openShared(oid, { focusShare: true }); });
+                        const verEl = bar.querySelector('.dp-ver');
+                        if (verEl) bar.insertBefore(shareB, verEl);
+                    };
+                    const sb = btn('Save as takeaway', async (b) => {
+                        await saveTakeaway(b, entry.raw, entry.title);
+                        if (b.dataset.oid) addShare(b.dataset.oid);
+                    });
+                    const known = (currentSession && currentSession.id) ? savedMap()[currentSession.id + '|' + textKey(entry.raw)] : null;
+                    if (known) { sb.classList.add('done'); sb.textContent = 'Saved · Open'; sb.dataset.oid = known; addShare(known); }
+                }
+                const vers = liveDocs().filter(e => e.key === entry.key);
+                if (vers.length > 1) {
+                    const i = vers.indexOf(entry);
+                    const ver = wvEl('span', 'dp-ver');
+                    const prev = wvEl('button', null, '‹'); prev.type = 'button'; prev.setAttribute('aria-label', 'Earlier version');
+                    const next = wvEl('button', null, '›'); next.type = 'button'; next.setAttribute('aria-label', 'Later version');
+                    prev.disabled = i <= 0; next.disabled = i >= vers.length - 1;
+                    prev.onclick = () => { if (i > 0) openDocPanel(vers[i - 1]); };
+                    next.onclick = () => { if (i < vers.length - 1) openDocPanel(vers[i + 1]); };
+                    ver.append(prev, wvEl('span', null, 'v' + (i + 1) + ' of ' + vers.length), next);
+                    bar.appendChild(ver);
+                }
+                body.classList.add('md');
+                body.innerHTML = wvMd(entry.body);
+                p.append(head, bar, body);
+            }
+            document.body.classList.add('doc-open');
+        }
+
         function addMsg(role, text, animate = true, images = null, keepable = false) {
             const isWinn = role === 'winn';
             const name = currentUser ? (currentUser.name || currentUser.email.split('@')[0]) : 'You';
@@ -2527,11 +2702,28 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             div.className = `msg ${isWinn ? 'winn' : 'user'}`;
             if (!animate) div.style.animation = 'none';
             // v3.8.0: a document's saved text copy stays in the conversation for Winn; show only its marker.
-            if (!isWinn && typeof text === 'string') text = text.replace(/\n?<<<DOCUMENT[^\n]*\n[\s\S]*?\nEND DOCUMENT>>>/g, '').trimEnd();
+            // v3.9.0: the marker becomes a card that opens the text in the document panel.
+            const brought = [];
+            let broughtLabel = null;
+            if (!isWinn && typeof text === 'string') {
+                text.replace(/\n?<<<DOCUMENT([^\n]*)\n([\s\S]*?)\nEND DOCUMENT>>>/g, (m, nm, body) => { brought.push({ name: nm.trim(), body }); return ''; });
+                text = text.replace(/\n?<<<DOCUMENT[^\n]*\n[\s\S]*?\nEND DOCUMENT>>>/g, '').trimEnd();
+                const bm = text.match(/\[brought a document: ([^\]\n]+)\]( \(no text could be copied from it\))?/);
+                if (bm) { broughtLabel = bm[1].trim(); text = text.replace(bm[0], '').trimEnd(); }
+            }
+            const hasWinnDoc = isWinn && typeof text === 'string' && text.indexOf('<<<WINN DOC') !== -1;
             div.innerHTML = `
                 <span class="msg-label">${isWinn ? 'Winn' : escapeHtml(name)}</span>
-                <div class="msg-bubble">${isWinn ? wvMd(text) : escapeHtml(text).replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>')}</div>
+                <div class="msg-bubble">${isWinn ? (hasWinnDoc ? '' : wvMd(text)) : escapeHtml(text).replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>')}</div>
             `;
+            if (hasWinnDoc) renderWinnDocs(div.querySelector('.msg-bubble'), text);
+            if (broughtLabel) {
+                const nm = broughtLabel.replace(/, \d+ pages?$/, '');
+                const pages = (broughtLabel.match(/, (\d+ pages?)$/) || [])[1] || '';
+                const entry = { type: 'brought', title: nm, body: brought.length ? brought[0].body : '' };
+                const card = makeDocCard(entry, 'Your document' + (pages ? ' \u00b7 ' + pages : ''));
+                div.querySelector('.msg-bubble').appendChild(card);
+            }
             if (images && images.length) {
                 const _b = div.querySelector('.msg-bubble');
                 images.forEach(src => { const im = document.createElement('img'); im.className = 'msg-img'; im.src = src; _b.appendChild(im); });
@@ -2741,7 +2933,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const sendText = text || (pdfAtt ? "Here's the whole document — take a look." : (hasAttach ? "Here's what I'm bringing you — take a look." : ''));
             clearAttachments();
 
-            const shownText = pdfAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + pdfAtt.name + (pdfAtt.pages ? ', ' + pdfAtt.pages + (pdfAtt.pages === 1 ? ' page' : ' pages') : '') + ']' : text;
+            const shownText = pdfAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + pdfAtt.name + (pdfAtt.pages ? ', ' + pdfAtt.pages + (pdfAtt.pages === 1 ? ' page' : ' pages') : '') + ']' + (pdfAtt.text ? '\n<<<DOCUMENT ' + pdfAtt.name + '\n' + pdfAtt.text + '\nEND DOCUMENT>>>' : '') : text;
             addMsg('user', shownText, true, imageUrls && imageUrls.length ? imageUrls : null);
             history.push({ role: 'user', content: sendText });
             showTyping();
@@ -2844,7 +3036,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.8.2';
+window.APP_VERSION = 'v3.9.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
