@@ -2555,20 +2555,23 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         // Winn wraps a document in <<<WINN DOC [kind]: Title … END WINN DOC>>>. The page shows a card;
         // clicking it opens the document in a panel beside the chat. Versions are earlier documents with
         // the same title in this conversation (no new storage). A document the builder brought gets a card too.
-        const WINN_DOC_RE = /<<<WINN DOC(?:\s*\[([^\]\n]{1,24})\])?\s*:[ \t]*([^\n]*)\n([\s\S]*?)\n?END WINN DOC>>>/g;
+        // v3.9.1: lenient — the kind may come with or without brackets, the colon is optional, and a
+        // document with no end marker runs to the end of the reply (Winn wrote "<<<WINN DOC takeaway: …").
+        const WINN_DOC_KINDS = 'takeaway|brief|next[- ]steps|summary|outline|frame|draft';
+        const WINN_DOC_RE = new RegExp('<<<WINN DOC\\s*(?:\\[([^\\]\\n]{1,24})\\]|(' + WINN_DOC_KINDS + ')\\b)?\\s*:?[ \\t]*([^\\n]*)\\n([\\s\\S]*?)(?:\\n?END WINN DOC>>>|$)', 'gi');
         const DOC_KINDS = { takeaway: 'Takeaway', brief: 'Brief', 'next-steps': 'Next steps', summary: 'Summary', outline: 'Outline', frame: 'Frame', draft: 'Draft' };
         const DOC_ICON = '<svg width="16" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"></path><path d="M14 2v6h6"></path><path d="M9 13h8M9 17h6"></path></svg>';
-        function docKindLabel(k) { k = String(k || '').trim().toLowerCase(); return DOC_KINDS[k] || 'Document'; }
+        function docKindLabel(k) { k = String(k || '').trim().toLowerCase().replace(/\s+/g, '-'); return DOC_KINDS[k] || 'Document'; }
         function cleanDocMarkers(text) {
             return String(text || '')
-                .replace(/<<<WINN DOC(?:\s*\[[^\]\n]{1,24}\])?\s*:[ \t]*([^\n]*)\n/g, (m, t) => (t.trim() ? '## ' + t.trim() + '\n\n' : ''))
+                .replace(new RegExp('<<<WINN DOC\\s*(?:\\[[^\\]\\n]{1,24}\\]|(?:' + WINN_DOC_KINDS + ')\\b)?\\s*:?[ \\t]*([^\\n]*)\\n', 'gi'), (m, t) => (t.trim() ? '## ' + t.trim() + '\n\n' : ''))
                 .replace(/\n?END WINN DOC>>>/g, '');
         }
         function firstDocTitle(text) {
             WINN_DOC_RE.lastIndex = 0;
             const m = WINN_DOC_RE.exec(String(text || ''));
             WINN_DOC_RE.lastIndex = 0;
-            return m ? (m[2] || '').trim() || null : null;
+            return m ? (m[3] || '').trim() || null : null;
         }
         let docRegistry = [];
         let openDocEntry = null;
@@ -2599,7 +2602,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             while ((m = WINN_DOC_RE.exec(text))) {
                 const before = text.slice(last, m.index);
                 if (before.trim()) { const d = document.createElement('div'); d.innerHTML = wvMd(before.trim()); bubble.appendChild(d); }
-                bubble.appendChild(winnDocCard((m[2] || '').trim(), m[1], m[3].replace(/\s+$/, ''), text));
+                bubble.appendChild(winnDocCard((m[3] || '').trim(), m[1] || m[2], (m[4] || '').replace(/\s+$/, ''), text));
                 last = WINN_DOC_RE.lastIndex;
                 n++;
             }
@@ -3036,7 +3039,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.9.0';
+window.APP_VERSION = 'v3.9.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
