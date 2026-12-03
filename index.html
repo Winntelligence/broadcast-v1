@@ -187,6 +187,8 @@
         .msg-sources a { color: var(--accent-light, #E0C158); text-decoration: none; }
         .msg-sources a:hover { text-decoration: underline; }
         .msg-sources .ms-host { margin-left: 6px; color: var(--text-hint); font-size: 11.5px; }
+        /* v3.10.1: a markdown divider ("---") in a reply, a document or a takeaway */
+        hr.wv-hr { border: 0; border-top: 0.5px solid var(--border-soft, rgba(157,176,206,0.22)); margin: 12px 0; height: 0; }
         .msg-keep button.done { color: var(--accent); cursor: pointer; }
         .msg-keep button:disabled { cursor: default; }
         #takeaways-section { display: none; margin-top: 6px; }
@@ -2199,6 +2201,11 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             let list = null;
             const flush = () => { if (list) { out.push({ html: `<${list.tag}>${list.items.join('')}</${list.tag}>`, block: true }); list = null; } };
             for (const raw of lines) {
+                if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(raw)) { // v3.10.1: a divider; blank lines around it add no extra gap
+                    flush(); while (out.length && !out[out.length - 1].block && out[out.length - 1].html === '') out.pop();
+                    out.push({ html: '<hr class="wv-hr">', block: true, hr: true }); continue;
+                }
+                if (raw.trim() === '' && out.length && out[out.length - 1].hr) continue;
                 const ul = raw.match(/^\s*[-*•]\s+(.*)$/), ol = raw.match(/^\s*\d+[.)]\s+(.*)$/), h = raw.match(/^\s*#{1,6}\s+(.*)$/);
                 if (ul || ol) {
                     const tag = ul ? 'ul' : 'ol';
@@ -3090,7 +3097,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.10.0';
+window.APP_VERSION = 'v3.10.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
