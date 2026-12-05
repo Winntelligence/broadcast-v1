@@ -88,6 +88,32 @@
   .build-line{font-size:11.5px;color:var(--muted);margin:8px 2px 0}
   .build-line b{color:var(--ink2);font-weight:600}
   @media (max-width:600px){.watch .wrow{grid-template-columns:14px 56px 1fr}.watch .wst{grid-column:3;white-space:normal}}
+  /* Dec 5 step 2: Needs your call */
+  .nc{background:var(--panel);border:1px solid rgba(217,173,60,.45);border-radius:12px;padding:6px 18px 14px}
+  .nc.quiet{border-color:var(--border)}
+  .nc-top{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;font-size:12px;color:var(--muted);padding:10px 0 4px}
+  .nc-msg{color:var(--teal);min-height:1em}
+  .nc-group{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink2);margin:16px 0 6px}
+  .nc-conv{border-top:1px solid var(--border);padding:10px 0 4px}
+  .nc-head{font-size:13px;color:var(--ink2)} .nc-head b{color:var(--ink)}
+  .nc-help{font-size:12.5px;color:var(--ink2);margin:6px 0 4px;padding-left:10px;border-left:2px solid var(--border2,#2a3744);white-space:pre-line}
+  .nc-help span{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-right:4px}
+  .nc-flag{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:start;padding:9px 0;border-top:1px dashed var(--border)}
+  .nc-cost{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;padding:3px 7px;border-radius:20px;text-align:center;white-space:nowrap;justify-self:start;color:var(--muted);border:1px solid var(--border)}
+  .nc-cost.real{color:var(--red,#e46a6a);border-color:rgba(228,106,106,.45)} .nc-cost.minor{color:var(--amber,#e0983a);border-color:rgba(224,152,58,.45)}
+  .nc-what{font-size:13px;color:var(--ink)} .nc-what small{color:var(--green,#37d39a);font-weight:400}
+  .nc-note{font-size:12.5px;color:var(--ink2);margin-top:2px}
+  .nc-act,.nc-row .nc-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+  .nc select{background:var(--bg,#0b1117);color:var(--ink);border:1px solid var(--border2,#2a3744);border-radius:6px;font:inherit;font-size:12px;padding:4px 6px;max-width:220px}
+  .nc button,.watch button{background:var(--gold);color:#111;border:none;border-radius:6px;font:inherit;font-size:12px;font-weight:700;padding:5px 10px;cursor:pointer}
+  .nc button.ghost,.watch button{background:transparent;color:var(--ink2);border:1px solid var(--border2,#2a3744);font-weight:600}
+  .nc button.link{background:none;border:none;color:var(--teal);padding:0 2px;font-weight:600;text-decoration:underline}
+  .nc button:disabled,.watch button:disabled{opacity:.5;cursor:default}
+  .nc-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);font-size:13px;color:var(--ink2)}
+  .nc-row b{color:var(--ink)}
+  .nc-empty{font-size:13px;color:var(--ink2);padding:6px 0 2px}
+  .watch .wst button{margin-left:8px;padding:2px 8px;font-size:11px}
+  @media (max-width:600px){.nc-flag{grid-template-columns:1fr}.nc-row{grid-template-columns:1fr}.nc-act,.nc-row .nc-act{justify-content:flex-start}}
   .eir .er{display:grid;grid-template-columns:150px 1fr 1.2fr;gap:14px;padding:13px 4px;border-top:1px solid var(--border);font-size:12.5px;align-items:baseline}
   .eir .er:first-child{border-top:none} .eir .er.h{color:var(--muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
   .eir .who{color:var(--ink);font-weight:700} .eir .sig{display:flex;flex-wrap:wrap;gap:6px} .eir .nt{color:var(--ink2);font-size:12px}
@@ -517,7 +543,7 @@ const tile=(k,v,s,cls='')=>`<div class="tile"><div class="k">${k}</div><div clas
 
 function renderIntel(d){
   const t=d.tiles;
-  let h=`<div class="sec-label">Analysis Loop — Live</div>
+  let h=`${needsCallHtml(d.needs_call,d.observations)}<div class="sec-label">Analysis Loop — Live</div>
   <div class="subhead">Two proofs: <b>cold-pull</b> is the <em>mechanism</em> proof (Winn's hook pulls, no outside trigger); <b>EIR adoption</b> is the <em>value</em> proof (builders rely on it). Different questions, not competing numbers.</div>
   <div class="tiles">
     ${tile('Cold-pull returns',t.cold_pull_returns,'Pulled back by Winn alone — the mechanism proof, still owed.','gold')}
@@ -559,7 +585,7 @@ function watchesHtml(ws){
   if(!Array.isArray(ws)||!ws.length) return '';
   const open=ws.filter(w=>w.kind!=='build'), builds=ws.filter(w=>w.kind==='build');
   const ready=open.filter(w=>w.ready).length;
-  const st=w=> w.ready ? `ready to read · ${esc(w.ready_who||'a builder')} · ${fmtDate(w.ready_at)}`
+  const st=w=> w.ready ? `ready to read · ${esc(w.ready_who||'a builder')} · ${fmtDate(w.ready_at)}${w.id?` <button data-act="watch" data-id="${esc(w.id)}">Mark as read</button>`:''}`
              : (w.kind==='manual' ? 'check by hand for now' : `waiting · since ${fmtDate(w.since)}`);
   return `<div class="sec-label">Watching for${ready?` · <span style="color:var(--gold)">${ready} ready</span>`:''}</div>
   <div class="subhead">Each line names the session it's waiting on. Gold means it happened: read that conversation's summary.</div>
@@ -567,6 +593,65 @@ function watchesHtml(ws){
     <span class="wid">${esc(w.observation_id||'')}</span><span class="wl">${esc(w.label)}</span><span class="wst">${st(w)}</span></div>`).join('')}</div>
   ${builds.length?`<div class="build-line"><b>Waiting on a build:</b> ${builds.map(w=>esc(w.label.replace(/\.$/,''))).join(' · ')}.</div>`:''}`;
 }
+// Dec 5 (step 2): the daily summary suggests; nothing reaches the scoreboard until Larry decides here.
+const NC_COST={real:'real cost',minor:'minor',none:'no cost'};
+const NC_AXES=[['coaching_depth','coaching depth'],['coaching_rigor','coaching rigor'],['coaching_frame','coaching frame'],['credibility_safety','credibility & safety'],['return_hook','return hook'],['voice_differentiation','voice'],['product_defect','product defect'],['onboarding_conversion','onboarding']];
+const NC_SHADES=[['','How did they come back?'],['self_initiated_task_seeded','On their own, to keep working'],['nudged','After a note from me'],['builder_curiosity_seeded','Curious about what changed'],['larry_pushed','I asked them to'],['cold_pull','Cold pull: nothing outside Winn'],['not_a_return','Not a return']];
+function needsCallHtml(nc, obs){
+  if(!nc) return '';
+  const P=nc.proposals||[], R=nc.returns||[], L=nc.reliance||[], X=nc.exclusions||[], A=nc.auto||{};
+  const nFlags=P.reduce((n,g)=>n+(g.flags||[]).length,0), total=nFlags+R.length+L.length;
+  const run=A.last_run?`Daily summary last ran ${fmtAgo(A.last_run)}${A.last_24h?` · ${A.last_24h} conversation${A.last_24h==1?'':'s'} read in the last day`:''}`:'Daily summary has not run yet';
+  const ex=X.length?` · Left out of the daily summary for now: ${X.map(x=>`${esc(x.who)} <button class="link" data-act="lift" data-email="${esc(x.email)}">Include again</button>`).join(' · ')}`:'';
+  const opts=f=>(obs||[]).map(o=>`<option value="${esc(o.id)}"${o.id===f.observation_id?' selected':''}>${esc(o.id)} · ${esc(String(o.title||'').slice(0,46))}</option>`).join('')
+    +`<option value="__new"${f.observation_id?'':' selected'}>New card${f.new_title?': '+esc(String(f.new_title).slice(0,40)):''}</option>`;
+  const flag=f=>`<div class="nc-flag" data-id="${esc(f.id)}"><span class="nc-cost ${esc(f.cost||'none')}">${NC_COST[f.cost]||'—'}</span>
+    <div class="nc-what"><b>${f.observation_id?esc(f.observation_id)+' · '+esc(f.obs_title||''):'New: '+esc(f.new_title||'')}</b>${f.kind==='counter'?' <small>· went right</small>':''}<div class="nc-note">${esc(f.note||'')}</div></div>
+    <div class="nc-act"><select class="nc-obs" aria-label="File under">${opts(f)}</select>
+      <select class="nc-axis" aria-label="New card's area"${f.observation_id?' hidden':''}>${NC_AXES.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
+      <button data-act="file">File it</button><button class="ghost" data-act="dismiss">Dismiss</button></div></div>`;
+  const conv=g=>`<div class="nc-conv"><div class="nc-head"><b>${esc(g.who)}</b> · ${fmtDate(g.at)} · messages ${g.msg_from}–${g.msg_through}${g.source==='auto'?' · daily summary':''}</div>
+    ${g.help?`<div class="nc-help"><span>Did Winn help?</span>${esc(g.help)}</div>`:''}${(g.flags||[]).map(flag).join('')}</div>`;
+  return `<div class="sec-label">Needs your call${total?` · <span style="color:var(--gold)">${total}</span>`:''}</div>
+  <div class="subhead">The daily summary reads new conversations and suggests what to file. Nothing goes on the scoreboard until you decide here.</div>
+  <div class="nc${total?'':' quiet'}"><div class="nc-top"><span>${run}${ex}</span><span class="nc-msg" id="nc-msg" role="status"></span></div>
+  ${total?'':'<div class="nc-empty">Nothing waiting.</div>'}
+  ${P.length?`<div class="nc-group">Flags from summaries · ${nFlags}</div>${P.map(conv).join('')}`:''}
+  ${R.length?`<div class="nc-group">Came back after a week or more · ${R.length}</div>${R.map(r=>`<div class="nc-row" data-sid="${esc(r.session_id)}"><span><b>${esc(r.who)}</b> came back after ${r.days_away} days · ${fmtDate(r.at)}</span>
+    <span class="nc-act"><select class="nc-shade" aria-label="How did they come back?">${NC_SHADES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('')}</select><button data-act="tag">Tag</button></span></div>`).join('')}`:''}
+  ${L.length?`<div class="nc-group">Might be relying on Winn · ${L.length}</div>${L.map(y=>`<div class="nc-row" data-email="${esc(y.email)}" data-best="${y.best}"><span><b>${esc(y.who)}</b> used Winn on ${y.best} separate days within 30</span>
+    <span class="nc-act"><button data-act="rely">Count as relying</button><button class="ghost" data-act="notyet">Not yet</button></span></div>`).join('')}`:''}
+  </div>`;
+}
+function ncSay(t){ const m=document.getElementById('nc-msg'); if(m) m.textContent=t; else { const st=document.getElementById('status'); if(st) st.textContent=t; } }
+async function intelAct(e){
+  const b=e.target.closest('#intel button[data-act]'); if(!b) return;
+  if(!document.getElementById('key').value.trim()){ ncSay('Enter the admin key and Load first.'); return; }
+  const a=b.dataset.act, row=b.closest('.nc-flag,.nc-row'); let body, done;
+  if(a==='file'||a==='dismiss'){
+    const id=row.dataset.id, v=row.querySelector('.nc-obs').value;
+    if(a==='dismiss'){ body={type:'proposal',id,decision:'dismiss'}; done='Dismissed.'; }
+    else if(v==='__new'){ body={type:'proposal',id,decision:'new_card',axis:row.querySelector('.nc-axis').value}; done='New card opened.'; }
+    else { body={type:'proposal',id,decision:'accept',observation_id:v}; done='Filed under '+v+'.'; }
+  } else if(a==='tag'){
+    const shade=row.querySelector('.nc-shade').value; if(!shade){ ncSay('Pick how they came back first.'); return; }
+    body={type:'return',session_id:row.dataset.sid,shade}; done=shade==='not_a_return'?'Set aside: not a return.':'Return logged.';
+  } else if(a==='rely'||a==='notyet'){
+    body={type:'reliance',email:row.dataset.email,decision:a==='rely'?'confirm':'dismiss',best:parseInt(row.dataset.best,10)||null}; done=a==='rely'?'Counted as relying.':'Set aside for now.';
+  } else if(a==='watch'){ body={type:'watch',id:b.dataset.id}; done='Marked as read.'; }
+  else if(a==='lift'){ body={type:'exclusion',email:b.dataset.email,active:false}; done='Included in the daily summary again.'; }
+  else return;
+  b.disabled=true; ncSay('saving…');
+  try{
+    const r=await apiPost('/admin/intel/decide',body);
+    if(r&&r.ok===false) throw new Error(r.error==='choose_observation'?'Choose a card to file it under.':(r.error||'not saved'));
+    renderIntel(await apiGet('/admin/dashboard/intelligence')); ncSay(done);
+  }catch(err){ b.disabled=false; ncSay('Not saved: '+err.message); }
+}
+(function(){ const el=document.getElementById('intel'); if(!el) return;
+  el.addEventListener('click',intelAct);
+  el.addEventListener('change',e=>{ if(e.target.classList.contains('nc-obs')){ const ax=e.target.parentNode.querySelector('.nc-axis'); if(ax) ax.hidden=e.target.value!=='__new'; } });
+})();
 function obsCard(o){
   const pips=[]; for(let i=0;i<o.real_user_recurrence;i++)pips.push('<i class="pip real"></i>'); for(let i=0;i<o.self_test_count;i++)pips.push('<i class="pip self"></i>');
   const wt=[]; if(o.real_user_recurrence)wt.push(o.real_user_recurrence+' real-user'); if(o.self_test_count)wt.push(o.self_test_count+' self-test'); if(o.counter_instances)wt.push(o.counter_instances+' counter');
@@ -715,7 +800,7 @@ sb.auth.onAuthStateChange(async (event, session)=>{
 })();
 </script>
   <script>
-window.APP_VERSION = 'v2.7.1';
+window.APP_VERSION = 'v2.8.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 document.addEventListener('DOMContentLoaded', () => {
   const tag = document.createElement('div');
