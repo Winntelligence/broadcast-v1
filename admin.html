@@ -657,7 +657,7 @@ function renderCohort(c){
     <div class="footer-note">This is your dogfood of the portfolio view — the same shape a program operator (Bobby, a professor, a studio) would eventually get, built then as a separate, fully-anonymized view. If it's useful to you watching these ${total}, it's useful at 80. The privacy wall is the feature that makes it trustworthy to the builders <b>and</b> the leader.</div>`;
 }
 const sigLabel=s=>({un_nudged_work_return:'un-nudged work return',deep_repeated_use:'deep repeated use',acted_on_prior_question:'acted on prior question',refers_others:'refers others ★'}[s]||s);
-function fmtDate(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function fmtDate(s){ if(!s) return '—'; const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s)); const d=m?new Date(+m[1],m[2]-1,+m[3]):new Date(s); return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); } // Dec 5: a date-only value is a calendar day, not UTC midnight
 function fmtAgo(s){ if(!s) return '—'; const d=(Date.now()-Date.parse(s))/864e5; if(d<1)return 'today'; if(d<2)return '1d ago'; if(d<30)return Math.round(d)+'d ago'; return fmtDate(s); }
 
 document.querySelectorAll('.tab[data-view]').forEach(t=>t.addEventListener('click',()=>{
