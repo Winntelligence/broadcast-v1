@@ -113,6 +113,15 @@
   .nc-row b{color:var(--ink)}
   .nc-empty{font-size:13px;color:var(--ink2);padding:6px 0 2px}
   .watch .wst button{margin-left:8px;padding:2px 8px;font-size:11px}
+  .nc-add{border-top:1px dashed var(--border);padding:8px 0 2px;font-size:12.5px}
+  .nc-add summary{cursor:pointer;color:var(--teal);font-weight:600;list-style:none}
+  .nc-add summary::-webkit-details-marker{display:none}
+  .nc-add summary::before{content:'+ '}
+  .nc-add[open] summary::before{content:'− '}
+  .nc-addrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+  .nc input{background:var(--bg,#0b1117);color:var(--ink);border:1px solid var(--border2,#2a3744);border-radius:6px;font:inherit;font-size:12px;padding:5px 7px}
+  .nc-add .nc-notein{flex:1 1 260px;min-width:0}
+  .nc-add .nc-title{flex:0 1 200px;min-width:0}
   @media (max-width:600px){.nc-flag{grid-template-columns:1fr}.nc-row{grid-template-columns:1fr}.nc-act,.nc-row .nc-act{justify-content:flex-start}}
   .eir .er{display:grid;grid-template-columns:150px 1fr 1.2fr;gap:14px;padding:13px 4px;border-top:1px solid var(--border);font-size:12.5px;align-items:baseline}
   .eir .er:first-child{border-top:none} .eir .er.h{color:var(--muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
@@ -610,8 +619,17 @@ function needsCallHtml(nc, obs){
     <div class="nc-act"><select class="nc-obs" aria-label="File under">${opts(f)}</select>
       <select class="nc-axis" aria-label="New card's area"${f.observation_id?' hidden':''}>${NC_AXES.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
       <button data-act="file">File it</button><button class="ghost" data-act="dismiss">Dismiss</button></div></div>`;
+  const addOpts='<option value="">Choose a card…</option>'+(obs||[]).map(o=>`<option value="${esc(o.id)}">${esc(o.id)} · ${esc(String(o.title||'').slice(0,46))}</option>`).join('')+'<option value="__new">New card…</option>';
+  const addForm=g=>`<details class="nc-add" data-sid="${esc(g.session_id)}" data-through="${g.msg_through}"><summary>Add a flag the summary missed</summary>
+    <div class="nc-addrow"><select class="nc-obs" aria-label="Card">${addOpts}</select>
+      <input class="nc-title" placeholder="New card's title" maxlength="140" aria-label="New card's title" hidden>
+      <select class="nc-axis" aria-label="New card's area" hidden>${NC_AXES.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
+      <select class="nc-kind" aria-label="Went wrong or right"><option value="instance">Went wrong</option><option value="counter">Went right</option></select>
+      <select class="nc-costsel" aria-label="Cost to the builder"><option value="real">real cost</option><option value="minor" selected>minor</option><option value="none">no cost</option></select>
+      <input class="nc-notein" placeholder="What happened, in a line" maxlength="300" aria-label="What happened">
+      <button data-act="add">Add and file</button></div></details>`;
   const conv=g=>`<div class="nc-conv"><div class="nc-head"><b>${esc(g.who)}</b> · ${fmtDate(g.at)} · messages ${g.msg_from}–${g.msg_through}${g.source==='auto'?' · daily summary':''}</div>
-    ${g.help?`<div class="nc-help"><span>Did Winn help?</span>${esc(g.help)}</div>`:''}${(g.flags||[]).map(flag).join('')}</div>`;
+    ${g.help?`<div class="nc-help"><span>Did Winn help?</span>${esc(g.help)}</div>`:''}${(g.flags||[]).map(flag).join('')}${addForm(g)}</div>`;
   return `<div class="sec-label">Needs your call${total?` · <span style="color:var(--gold)">${total}</span>`:''}</div>
   <div class="subhead">The daily summary reads new conversations and suggests what to file. Nothing goes on the scoreboard until you decide here.</div>
   <div class="nc${total?'':' quiet'}"><div class="nc-top"><span>${run}${ex}</span><span class="nc-msg" id="nc-msg" role="status"></span></div>
@@ -628,7 +646,14 @@ async function intelAct(e){
   const b=e.target.closest('#intel button[data-act]'); if(!b) return;
   if(!document.getElementById('key').value.trim()){ ncSay('Enter the admin key and Load first.'); return; }
   const a=b.dataset.act, row=b.closest('.nc-flag,.nc-row'); let body, done;
-  if(a==='file'||a==='dismiss'){
+  if(a==='add'){
+    const f=b.closest('.nc-add'), v=f.querySelector('.nc-obs').value, note=f.querySelector('.nc-notein').value.trim(), title=f.querySelector('.nc-title').value.trim();
+    if(!v){ ncSay('Choose a card first.'); return; }
+    if(v==='__new'&&!title){ ncSay('Give the new card a title.'); return; }
+    if(!note){ ncSay('Say what happened, in a line.'); return; }
+    body={type:'add_flag',session_id:f.dataset.sid,msg_through:parseInt(f.dataset.through,10),kind:f.querySelector('.nc-kind').value,cost:f.querySelector('.nc-costsel').value,note};
+    if(v==='__new'){ body.new_title=title; body.axis=f.querySelector('.nc-axis').value; } else body.observation_id=v;
+  } else if(a==='file'||a==='dismiss'){
     const id=row.dataset.id, v=row.querySelector('.nc-obs').value;
     if(a==='dismiss'){ body={type:'proposal',id,decision:'dismiss'}; done='Dismissed.'; }
     else if(v==='__new'){ body={type:'proposal',id,decision:'new_card',axis:row.querySelector('.nc-axis').value}; done='New card opened.'; }
@@ -644,13 +669,15 @@ async function intelAct(e){
   b.disabled=true; ncSay('saving…');
   try{
     const r=await apiPost('/admin/intel/decide',body);
-    if(r&&r.ok===false) throw new Error(r.error==='choose_observation'?'Choose a card to file it under.':(r.error||'not saved'));
+    const NC_ERR={choose_observation:'Choose a card to file it under.',already_flagged:'That card is already flagged on this conversation; file that one instead.',note_needed:'Say what happened, in a line.',title_needed:'Give the new card a title.',not_found:'That conversation was not found.'};
+    if(r&&r.ok===false) throw new Error(NC_ERR[r.error]||r.error||'not saved');
+    if(a==='add') done='Added and filed under '+(r&&r.observation_id||'the card')+'.';
     renderIntel(await apiGet('/admin/dashboard/intelligence')); ncSay(done);
   }catch(err){ b.disabled=false; ncSay('Not saved: '+err.message); }
 }
 (function(){ const el=document.getElementById('intel'); if(!el) return;
   el.addEventListener('click',intelAct);
-  el.addEventListener('change',e=>{ if(e.target.classList.contains('nc-obs')){ const ax=e.target.parentNode.querySelector('.nc-axis'); if(ax) ax.hidden=e.target.value!=='__new'; } });
+  el.addEventListener('change',e=>{ if(e.target.classList.contains('nc-obs')){ const isNew=e.target.value!=='__new'; const ax=e.target.parentNode.querySelector('.nc-axis'), ti=e.target.parentNode.querySelector('.nc-title'); if(ax) ax.hidden=isNew; if(ti) ti.hidden=isNew; } });
 })();
 function obsCard(o){
   const pips=[]; for(let i=0;i<o.real_user_recurrence;i++)pips.push('<i class="pip real"></i>'); for(let i=0;i<o.self_test_count;i++)pips.push('<i class="pip self"></i>');
@@ -800,7 +827,7 @@ sb.auth.onAuthStateChange(async (event, session)=>{
 })();
 </script>
   <script>
-window.APP_VERSION = 'v2.8.0';
+window.APP_VERSION = 'v2.8.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 document.addEventListener('DOMContentLoaded', () => {
   const tag = document.createElement('div');
