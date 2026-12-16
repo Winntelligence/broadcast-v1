@@ -474,6 +474,29 @@
         .pb-lock { flex-shrink: 0; }
         @media (max-width: 480px) { .pb-dot { display: none; } .pb-row { gap: 6px 16px; } }
         @media (max-width: 620px) { .pb-grid { grid-template-columns: 1fr; gap: 13px; } }
+        /* ── v3.11.0: the simplified front page (signed-out intro only; Larry + Duet, Dec 16).
+           Same header; a centered headline; one composer box with attach and send inside it;
+           three plain chips; one "Your work stays yours" box. The signed-in home is unchanged. */
+        #winn-container.intro:not(.authed) .hero-lede-wrap { text-align: center; padding-top: 10px; }
+        #winn-container.intro:not(.authed) .intro-heading { font-size: 22px; font-weight: 600; letter-spacing: -0.005em; }
+        #winn-container.intro:not(.authed) .hero-lede-wrap #heroSub { margin: 8px auto 0; font-size: 16px; }
+        #winn-container.intro:not(.authed) .input-row { position: relative; display: block; }
+        #winn-container.intro:not(.authed) .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; border-radius: 14px; font-size: 16px; }
+        #winn-container.intro:not(.authed) .attach-btn { display: flex; position: absolute; left: 12px; bottom: 12px; width: 40px; height: 40px; }
+        #winn-container.intro:not(.authed) .send-btn { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 40px; }
+        #winn-container.intro:not(.authed) .attach-chips:empty { display: none; }
+        #winn-container.intro:not(.authed) .winn-input::placeholder { color: #7b8bab; }
+        #winn-container.intro:not(.authed) .starter-block { align-items: stretch; }
+        #winn-container.intro:not(.authed) .starter-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        #winn-container.intro:not(.authed) .chip { font-size: 15px; font-weight: 600; padding: 13px 16px; border-radius: 12px; text-align: center; border: 1px solid rgba(201,162,39,0.5); }
+        #winn-container.intro:not(.authed) .chip:hover { border-color: var(--accent); background: #1a2846; }
+        @media (max-width: 520px) { #winn-container.intro:not(.authed) .starter-chips { grid-template-columns: 1fr; gap: 10px; } }
+        .pb-box { border: 0.5px solid rgba(201,162,39,0.35); background: rgba(201,162,39,0.05); border-radius: 12px; padding: 14px 18px; }
+        .pb-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--accent-pale); margin-bottom: 8px; }
+        .pb-items { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 12.5px; color: var(--text-muted); }
+        .pb-link { display: inline-block; margin-top: 9px; font-size: 12.5px; color: var(--accent-light); text-decoration: underline; }
+        #winn-container.intro:not(.authed) .privacy-band { border-top: none; padding-top: 0; margin-top: 4px; }
+        #winn-container.intro:not(.authed) .winn-contact { text-align: center; }
         /* Persistent contact line — shown in all entrance states (cold / referred / signed-in home) */
         .winn-contact { display: none; font-size: 12px; color: var(--text-hint); letter-spacing: 0.01em; }
         #winn-container.intro .winn-contact { display: block; }
@@ -677,7 +700,7 @@
         <div class="winn-messages" id="messages"></div>
         <div class="winn-input-area">
             <div class="hero-lede-wrap">
-                <div class="intro-heading" id="introHeading">Your personal venture advisor.</div>
+                <div class="intro-heading" id="introHeading">What are you working on?</div>
                 <div id="heroSub"></div>
                 <div class="signed-in-as" id="signedInAs"></div>
             </div>
@@ -695,9 +718,9 @@
             </div>
             <div class="discuss-hint" id="discussHint">Your advisor's comment is in the box below. Add what you make of it where the cursor is, then send.</div>
             <div class="input-row">
-                <button type="button" class="attach-btn" id="attachBtn" title="Attach a slide, a screenshot, or a whole document (PDF)" onclick="document.getElementById('attachInput').click()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
+                <button type="button" class="attach-btn" id="attachBtn" title="Attach a slide, a screenshot, or a whole document (PDF)" onclick="attachClick()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
                 <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple style="display:none" onchange="handleAttachSelect(event)">
-                <textarea class="winn-input" id="founderInput" placeholder="An idea, a product or service, a company you're years in, a pivot you're weighing, a problem you can't crack. A few lines, however rough — paste what you've got…" rows="1"></textarea>
+                <textarea class="winn-input" id="founderInput" placeholder="A hunch, a side project or a company…" rows="1"></textarea>
                 <button class="send-btn" id="sendBtn" onclick="sendMessage()">
                     <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                 </button>
@@ -705,13 +728,11 @@
             <div class="attach-chips" id="attachChips"></div>
             <div class="attach-hint" id="attachHint">Working on a deck or doc? Attach it as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF) and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too, and you can paste a link for Winn to read.</div>
             <div class="starter-block">
-                <div class="starter-lead">Not sure where to start? Builders often begin with one of these:</div>
                 <div class="starter-chips" id="starterChips">
-                    <button class="chip">I've got an idea &mdash; is there a business here?</button>
-                    <button class="chip">We have pilots, but no one's paying yet</button>
-                    <button class="chip">I'm raising &mdash; is my story ready?</button>
+                    <button class="chip" data-fill="I'm exploring an idea: ">Explore an idea</button>
+                    <button class="chip" data-fill="I'm growing a project: ">Grow a project</button>
+                    <button class="chip" data-fill="I'm building a company: ">Build a company</button>
                 </div>
-                <div class="starter-built">Drawn from real ventures, failures included: <span class="doms">robotics &middot; health &middot; payments &middot; energy &middot; and more</span>. <a href="about.html#library">How &rarr;</a></div>
             </div>
             <div id="heroPills">
                 <button class="hero-pill primary" id="pillResume" onclick="heroResume()">Pick up where you left off &rarr;</button>
@@ -720,11 +741,10 @@
             </div>
             <div class="home-work" id="homeWork"></div>
             <div class="privacy-band">
-                <div class="pb-row">
-                    <svg class="pb-lock" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C9A227" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
-                    <a href="privacy.html" title="No account needed. Just an email to save your work.">Anonymous to start</a><span class="pb-dot" aria-hidden="true">&middot;</span>
-                    <a href="privacy.html" title="Your notes aren't handed to anyone else or used to train a model.">Never sold, never trained on</a><span class="pb-dot" aria-hidden="true">&middot;</span>
-                    <a href="privacy.html" title="Nothing is published. You decide who sees what.">Yours to keep</a>
+                <div class="pb-box">
+                    <div class="pb-head"><svg class="pb-lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A227" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Your work stays yours</div>
+                    <div class="pb-items"><span>No account needed to start</span><span>Never sold or published</span><span>Never used to train AI</span></div>
+                    <a class="pb-link" href="privacy.html">How Winn protects your work</a>
                 </div>
             </div>
             <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
@@ -1022,7 +1042,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             if (_starterChips) _starterChips.addEventListener('click', e => {
                 const b = e.target.closest('.chip'); if (!b) return;
                 const box = document.getElementById('founderInput');
-                box.value = b.dataset.freeform ? '' : (b.textContent.trim() + ' — ');
+                box.value = b.dataset.freeform ? '' : (b.dataset.fill || (b.textContent.trim() + ' — '));
                 box.focus();
                 box.selectionStart = box.selectionEnd = box.value.length;
                 logFunnel('hero_pill', { meta: { pill: 'starter', label: b.textContent.trim().slice(0, 80) } });
@@ -1231,11 +1251,11 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             } else if (heroVouch) {
                 if (h) { h.textContent = heroVouch; h.style.color = 'var(--accent-pale)'; }
                 if (sub) sub.textContent = 'It remembers your venture and picks up where you left off.';
-                ph = 'What are you building?';
+                ph = 'A hunch, a side project or a company…';
             } else {
-                if (h) { h.textContent = 'Your personal venture advisor.'; h.style.color = ''; }
+                if (h) { h.textContent = 'What are you working on?'; h.style.color = ''; }
                 if (sub) sub.textContent = '';
-                ph = 'What are you building?';
+                ph = 'A hunch, a side project or a company…';
             }
             if (inIntro && input && ph) input.placeholder = ph;
         }
@@ -2861,6 +2881,11 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             } catch (e) { /* no text copy; the file itself still goes to Winn */ }
             return { b64, pages, text };
         }
+        // v3.11.0: the front page shows the clip to everyone; attaching needs sign-in.
+        function attachClick() {
+            if (!authToken) { logFunnel('hero_pill', { meta: { pill: 'attach_signin' } }); showSignIn(); return; }
+            document.getElementById('attachInput').click();
+        }
         function handleAttachSelect(e) {
             const files = Array.from((e.target && e.target.files) || []);
             addAttachments(files);
@@ -3097,7 +3122,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.10.1';
+window.APP_VERSION = 'v3.11.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
