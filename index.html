@@ -549,6 +549,15 @@
         .cl-who { font-size: 12.5px; color: var(--text-muted); margin-top: 5px; display: flex; gap: 10px; flex-wrap: wrap; }
         .cl-who a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
         .cl-who a:hover { color: var(--accent-pale); }
+        /* v3.13.1: My takeaways / Shared with you as their own view */
+        .cl-back { display: none; font-size: 13px; margin-bottom: 8px; }
+        .cl-back a { color: var(--accent-light); text-decoration: none; }
+        .cl-back a:hover { text-decoration: underline; }
+        #panel-returning.focus-takeaways .cl-back, #panel-returning.focus-shared .cl-back { display: block; }
+        #panel-returning.focus-takeaways #conv-section, #panel-returning.focus-takeaways #shared-section,
+        #panel-returning.focus-shared #conv-section, #panel-returning.focus-shared #takeaways-section { display: none !important; }
+        #panel-returning.focus-takeaways .takeaways-head, #panel-returning.focus-shared .takeaways-head { display: none; }
+        #panel-returning.focus-takeaways .cl-new, #panel-returning.focus-shared .cl-new { display: none; }
         .cl-new { padding: 10px 18px; font-size: 13.5px; white-space: nowrap; }
         #panel-returning .cl-section { margin-top: 0; }
         #panel-returning .cl-section .takeaways-head { margin: 0 2px 9px; }
@@ -717,6 +726,7 @@
     <div id="panel-returning" class="panel">
         <div class="cl-top">
             <div class="cl-top-text">
+                <div class="cl-back"><a href="#" onclick="clearWorkFocus();return false;">&larr; All your conversations</a></div>
                 <div id="returning-greeting" class="cl-heading">Your conversations</div>
                 <div class="cl-who"><span id="cl-who-email"></span><a href="#" onclick="signOut();return false;">Sign out</a></div>
             </div>
@@ -1723,6 +1733,13 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         const CONV_SHOWN = 8;
 
         function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+        // v3.13.1: a title that starts as markdown ("# Brief ## The bet") shows as "Brief".
+        function listTitle(t, fallback) {
+            let x = String(t || '').trim();
+            if (/^#{1,6}\s/.test(x)) { x = x.replace(/^#{1,6}\s+/, ''); const cut = x.search(/\s#{1,6}\s/); if (cut > 0) x = x.slice(0, cut); }
+            x = x.replace(/\*\*|__/g, '').replace(/\s+/g, ' ').trim();
+            return x || fallback;
+        }
         function isVisibleActive(s){ return !s.archived && (s.message_count || 0) >= 1; }
 
         function showReturningPanel(user, sessions) {
@@ -1731,8 +1748,10 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             showAllConvs = false;
             const who = document.getElementById('cl-who-email');
             if (who) who.textContent = (user && user.email) ? `Signed in as ${user.email}` : '';
+            setWorkFocus(pendingWorkFocus); pendingWorkFocus = null;
             renderSessionCards();
             showPanel('panel-returning');
+            window.scrollTo(0, 0);
             loadTakeaways();
             loadSharedWithMe();
         }
@@ -1767,7 +1786,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     if (!was) card.classList.add('menu');
                 };
                 main.append(
-                    wvEl('div', 'cl-title', session.title || 'Conversation'),
+                    wvEl('div', 'cl-title', listTitle(session.title, 'Conversation')),
                     wvEl('div', 'cl-meta', `${formatDate(session.updated_at)} · ${n} exchange${n !== 1 ? 's' : ''}`),
                     more
                 );
@@ -1862,9 +1881,27 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
 
         // Jump from anywhere to My takeaways or Shared with me on the conversations page.
         let pendingWorkScroll = null;
+        // v3.13.1: My takeaways and Shared with you open as their own view.
+        let pendingWorkFocus = null;
+        let workFocus = null;
         function goToMyWork(which) {
-            pendingWorkScroll = which === 'shared' ? 'shared-section' : 'takeaways-section';
+            pendingWorkFocus = which === 'shared' ? 'shared' : 'takeaways';
             loadUserAndSessions();
+        }
+        function setWorkFocus(which) {
+            workFocus = which || null;
+            const panel = document.getElementById('panel-returning');
+            if (!panel) return;
+            panel.classList.toggle('focus-takeaways', workFocus === 'takeaways');
+            panel.classList.toggle('focus-shared', workFocus === 'shared');
+            const h = document.getElementById('returning-greeting');
+            if (h) h.textContent = workFocus === 'takeaways' ? 'My takeaways' : workFocus === 'shared' ? 'Shared with you' : 'Your conversations';
+            showAllTakeaways = workFocus === 'takeaways';
+        }
+        function clearWorkFocus() {
+            setWorkFocus(null);
+            renderSessionCards(); renderTakeaways(); renderSharedWithMe();
+            window.scrollTo(0, 0);
         }
         function scrollToPendingWork(sectionId) {
             if (pendingWorkScroll !== sectionId) return;
@@ -2098,7 +2135,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const cards = document.getElementById('takeaway-cards');
             if (!section || !cards) return;
             cards.innerHTML = '';
-            section.style.display = myTakeaways.length ? 'block' : 'none';
+            section.style.display = (myTakeaways.length || workFocus === 'takeaways') ? 'block' : 'none';
+            if (!myTakeaways.length && workFocus === 'takeaways') cards.appendChild(wvEl('div', 'cl-empty', 'No takeaways yet. Save one from any Winn reply with Save as takeaway.'));
             scrollToPendingWork('takeaways-section');
             const head = document.getElementById('takeaways-head');
             if (head) { head.textContent = 'My takeaways'; head.append(wvEl('span', 'cl-count', String(myTakeaways.length))); }
@@ -2117,7 +2155,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     const dot = wvEl('span', 'new-dot'); dot.setAttribute('aria-hidden', 'true');
                     meta.prepend(dot, wvEl('span', 'new-word', 'New comment · '));
                 }
-                main.append(wvEl('div', 'cl-title', t.title || 'Takeaway'), meta);
+                main.append(wvEl('div', 'cl-title', listTitle(t.title, 'Takeaway')), meta);
                 const body = document.createElement('div'); body.className = 'takeaway-body';
                 body.onclick = (e) => e.stopPropagation();
                 const actions = document.createElement('div'); actions.className = 'session-actions';
@@ -2144,7 +2182,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 };
                 cards.appendChild(card);
             });
-            if (myTakeaways.length > 5 && foot) {
+            if (myTakeaways.length > 5 && foot && workFocus !== 'takeaways') {
                 const toggle = wvEl('div', 'archived-toggle', showAllTakeaways ? 'Show fewer' : `Show all ${myTakeaways.length}`);
                 toggle.onclick = () => { showAllTakeaways = !showAllTakeaways; renderTakeaways(); };
                 foot.appendChild(toggle);
@@ -2237,7 +2275,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const cards = document.getElementById('shared-cards');
             if (!section || !cards) return;
             cards.innerHTML = '';
-            section.style.display = sharedWithMe.length ? 'block' : 'none';
+            section.style.display = (sharedWithMe.length || workFocus === 'shared') ? 'block' : 'none';
+            if (!sharedWithMe.length && workFocus === 'shared') cards.appendChild(wvEl('div', 'cl-empty', 'Nothing has been shared with you yet.'));
             let fresh = 0;
             sharedWithMe.forEach(x => {
                 const card = wvEl('div', 'cl-row');
@@ -2248,7 +2287,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 if (x.comment_count) bits.push(`${x.comment_count} comment${x.comment_count === 1 ? '' : 's'}`);
                 const meta = wvEl('div', 'cl-meta', bits.join(' · '));
                 if (isNew) { const dot = wvEl('span', 'new-dot'); dot.setAttribute('aria-hidden', 'true'); meta.prepend(dot, wvEl('span', 'new-word', (seenMap()[x.object_id] ? 'New comment' : 'New') + ' · ')); }
-                main.append(wvEl('div', 'cl-title', x.title || 'Takeaway'), meta);
+                main.append(wvEl('div', 'cl-title', listTitle(x.title, 'Takeaway')), meta);
                 main.onclick = () => openShared(x.object_id);
                 card.append(main);
                 cards.appendChild(card);
@@ -3205,7 +3244,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.13.0';
+window.APP_VERSION = 'v3.13.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
