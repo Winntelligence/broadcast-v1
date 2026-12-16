@@ -542,6 +542,44 @@
         .trust-strip a { color: var(--accent-light); text-decoration: none; white-space: nowrap; }
         .trust-strip a:hover { text-decoration: underline; }
         #panel-returning .trust-strip { display: block; }
+        /* v3.13.0: the conversations page as compact rows */
+        #panel-returning { gap: 26px; }
+        .cl-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .cl-heading { font-size: 22px; font-weight: 600; color: var(--text-main); line-height: 1.3; }
+        .cl-who { font-size: 12.5px; color: var(--text-muted); margin-top: 5px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .cl-who a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+        .cl-who a:hover { color: var(--accent-pale); }
+        .cl-new { padding: 10px 18px; font-size: 13.5px; white-space: nowrap; }
+        #panel-returning .cl-section { margin-top: 0; }
+        #panel-returning .cl-section .takeaways-head { margin: 0 2px 9px; }
+        .cl-count { color: var(--text-hint); font-weight: 600; margin-left: 6px; }
+        #panel-returning .cl-list { display: block; gap: 0; border: 0.5px solid var(--border-accent); border-radius: 10px; overflow: hidden; background: var(--bg-surface); }
+        .cl-row { border-top: 0.5px solid rgba(157,176,206,0.16); }
+        .cl-row:first-child { border-top: 0; }
+        .cl-main { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 16px; cursor: pointer; transition: background 0.15s; }
+        .cl-main:hover { background: #17233f; }
+        .cl-main:has(.cl-more) { padding-right: 10px; }
+        .cl-main:not(:has(.cl-more)) { padding-right: 16px; }
+        .cl-title { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cl-meta { flex: 0 0 auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+        .cl-meta .new-word { margin-right: 2px; }
+        .cl-more { flex: 0 0 auto; width: 30px; height: 26px; border-radius: 6px; border: 0.5px solid transparent; background: none; color: var(--text-muted); font-size: 16px; line-height: 1; letter-spacing: 1px; cursor: pointer; font-family: var(--font); }
+        .cl-more:hover, .cl-row.menu .cl-more { border-color: var(--border-accent); color: var(--accent-pale); }
+        .cl-row .session-actions { display: none; margin: 0; padding: 0 16px 12px; }
+        .cl-row.menu .session-actions, .cl-row.open .session-actions { display: flex; }
+        .cl-row .takeaway-body { margin: 0 16px 12px; padding-top: 10px; }
+        .cl-row.open .takeaway-body { display: block; }
+        .cl-row.open .cl-main { background: #17233f; }
+        .cl-empty { font-size: 13px; color: var(--text-muted); padding: 14px 16px; }
+        .cl-foot { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+        .cl-foot:empty { display: none; }
+        .cl-foot .archived-toggle { padding: 10px 2px 0; }
+        @media (max-width: 520px) {
+            .cl-main { flex-wrap: wrap; row-gap: 2px; }
+            .cl-title { flex-basis: calc(100% - 44px); }
+            .cl-meta { order: 3; flex-basis: 100%; white-space: normal; }
+            .cl-new { width: 100%; }
+        }
 
         .page-divider { width: 100%; max-width: 680px; border: 0; border-top: 0.5px solid #26324d; margin: 48px 0 40px; }
         .build-section { width: 100%; max-width: 680px; }
@@ -677,20 +715,26 @@
 
     <!-- PANEL 4: RETURNING USER -->
     <div id="panel-returning" class="panel">
-        <div class="w-mark" style="margin-bottom: 4px;">W</div>
-        <div id="returning-greeting" class="panel-title"></div>
-        <div id="session-cards" style="display: flex; flex-direction: column; gap: 10px;"></div>
-        <div id="shared-section">
-            <div class="takeaways-head" id="shared-head">Shared with me</div>
-            <div id="shared-cards"></div>
+        <div class="cl-top">
+            <div class="cl-top-text">
+                <div id="returning-greeting" class="cl-heading">Your conversations</div>
+                <div class="cl-who"><span id="cl-who-email"></span><a href="#" onclick="signOut();return false;">Sign out</a></div>
+            </div>
+            <button class="btn btn-primary cl-new" onclick="startNewSession()">New conversation</button>
         </div>
-        <div id="takeaways-section">
-            <div class="takeaways-head">My takeaways</div>
-            <div id="takeaway-cards"></div>
+        <div id="shared-section" class="cl-section">
+            <div class="takeaways-head" id="shared-head">Shared with you</div>
+            <div id="shared-cards" class="cl-list"></div>
         </div>
-        <div class="btn-row">
-            <button class="btn btn-primary" onclick="startNewSession()">Start a new conversation</button>
-            <button class="btn btn-ghost" onclick="signOut()">Sign out</button>
+        <div id="conv-section" class="cl-section">
+            <div class="takeaways-head" id="conv-head">Conversations</div>
+            <div id="session-cards" class="cl-list"></div>
+            <div id="conv-foot" class="cl-foot"></div>
+        </div>
+        <div id="takeaways-section" class="cl-section">
+            <div class="takeaways-head" id="takeaways-head">My takeaways</div>
+            <div id="takeaway-cards" class="cl-list"></div>
+            <div id="takeaways-foot" class="cl-foot"></div>
         </div>
         <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
     </div>
@@ -1675,6 +1719,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         // ── SESSION MANAGEMENT (V2.7.4) ──
         let allSessions = [];
         let showArchived = false;
+        let showAllConvs = false;
+        const CONV_SHOWN = 8;
 
         function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
         function isVisibleActive(s){ return !s.archived && (s.message_count || 0) >= 1; }
@@ -1682,12 +1728,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         function showReturningPanel(user, sessions) {
             allSessions = sessions || [];
             showArchived = false;
-            const greeting = document.getElementById('returning-greeting');
-            const activeCount = allSessions.filter(isVisibleActive).length;
-            greeting.innerHTML = activeCount > 0
-                ? `Your conversations<br><br>${activeCount} conversation${activeCount !== 1 ? 's' : ''} · pick up where you left off, or start a new one below.`
-                : `Ready to begin your first conversation.`;
-            if (user && user.email) { const who = document.createElement('span'); who.className = 'greet-who'; who.textContent = `Signed in as ${user.email}`; greeting.appendChild(who); }
+            showAllConvs = false;
+            const who = document.getElementById('cl-who-email');
+            if (who) who.textContent = (user && user.email) ? `Signed in as ${user.email}` : '';
             renderSessionCards();
             showPanel('panel-returning');
             loadTakeaways();
@@ -1696,30 +1739,40 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
 
         function renderSessionCards() {
             const cards = document.getElementById('session-cards');
+            const foot = document.getElementById('conv-foot');
+            const head = document.getElementById('conv-head');
             cards.innerHTML = '';
-            const list = allSessions.filter(s => showArchived ? s.archived : isVisibleActive(s));
+            if (foot) foot.innerHTML = '';
+            const all = allSessions.filter(s => showArchived ? s.archived : isVisibleActive(s));
+            if (head) { head.textContent = showArchived ? 'Archived conversations' : 'Conversations'; if (all.length) head.append(wvEl('span', 'cl-count', String(all.length))); }
+            const list = (showArchived || showAllConvs) ? all : all.slice(0, CONV_SHOWN);
 
             if (list.length === 0) {
-                const empty = document.createElement('div');
-                empty.className = 'session-card-meta';
-                empty.style.padding = '2px';
-                empty.textContent = showArchived ? 'No archived conversations.' : 'No conversations yet — start something new below.';
-                cards.appendChild(empty);
+                cards.appendChild(wvEl('div', 'cl-empty', showArchived ? 'No archived conversations.' : 'No conversations yet. Start one with New conversation.'));
             }
 
             list.forEach((session) => {
                 const card = document.createElement('div');
-                card.className = 'session-card';
-                card.onclick = () => resumeSession(session);
-                const preview = session.last_message_preview ? `<div class="session-card-preview">"${escapeHtml(session.last_message_preview)}..."</div>` : '';
-                card.innerHTML = `
-                    <div class="session-card-label">${formatDate(session.updated_at)}${session.archived ? ' · archived' : ''}</div>
-                    <div class="session-card-title">${escapeHtml(session.title || 'Conversation')}</div>
-                    <div class="session-card-meta">${session.message_count || 0} exchange${session.message_count !== 1 ? 's' : ''}</div>
-                    ${preview}
-                    <div class="session-actions"></div>
-                `;
-                const actions = card.querySelector('.session-actions');
+                card.className = 'cl-row';
+                const n = session.message_count || 0;
+                const main = wvEl('div', 'cl-main');
+                main.title = session.last_message_preview ? session.last_message_preview : '';
+                main.onclick = () => resumeSession(session);
+                const more = wvEl('button', 'cl-more', '⋯');
+                more.setAttribute('aria-label', 'More actions');
+                more.onclick = (e) => {
+                    e.stopPropagation();
+                    const was = card.classList.contains('menu');
+                    cards.querySelectorAll('.cl-row.menu').forEach(r => r.classList.remove('menu'));
+                    if (!was) card.classList.add('menu');
+                };
+                main.append(
+                    wvEl('div', 'cl-title', session.title || 'Conversation'),
+                    wvEl('div', 'cl-meta', `${formatDate(session.updated_at)} · ${n} exchange${n !== 1 ? 's' : ''}`),
+                    more
+                );
+                const actions = wvEl('div', 'session-actions');
+                card.append(main, actions);
                 const mk = (label, fn, danger) => {
                     const b = document.createElement('button');
                     b.className = 'sess-btn' + (danger ? ' danger' : '');
@@ -1735,13 +1788,16 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 cards.appendChild(card);
             });
 
+            if (!showArchived && all.length > CONV_SHOWN) {
+                const t = wvEl('div', 'archived-toggle', showAllConvs ? 'Show fewer' : `Show all ${all.length}`);
+                t.onclick = () => { showAllConvs = !showAllConvs; renderSessionCards(); };
+                foot.appendChild(t);
+            }
             const archivedCount = allSessions.filter(s => s.archived).length;
             if (archivedCount > 0 || showArchived) {
-                const toggle = document.createElement('div');
-                toggle.className = 'archived-toggle';
-                toggle.textContent = showArchived ? '← Back to active conversations' : `Show archived (${archivedCount})`;
+                const toggle = wvEl('div', 'archived-toggle', showArchived ? '← Back to conversations' : `Archived (${archivedCount})`);
                 toggle.onclick = () => { showArchived = !showArchived; renderSessionCards(); };
-                cards.appendChild(toggle);
+                foot.appendChild(toggle);
             }
         }
 
@@ -2044,27 +2100,29 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             cards.innerHTML = '';
             section.style.display = myTakeaways.length ? 'block' : 'none';
             scrollToPendingWork('takeaways-section');
+            const head = document.getElementById('takeaways-head');
+            if (head) { head.textContent = 'My takeaways'; head.append(wvEl('span', 'cl-count', String(myTakeaways.length))); }
+            const foot = document.getElementById('takeaways-foot');
+            if (foot) foot.innerHTML = '';
             const list = showAllTakeaways ? myTakeaways : myTakeaways.slice(0, 5);
             list.forEach(t => {
-                const card = document.createElement('div');
-                card.className = 'session-card takeaway-card';
-                const label = document.createElement('div'); label.className = 'session-card-label'; label.textContent = formatDate(t.created_at);
-                const title = document.createElement('div'); title.className = 'session-card-title'; title.textContent = t.title || 'Takeaway';
-                const meta = document.createElement('div'); meta.className = 'session-card-meta';
-                const shareBits = [];
-                if (t.active_shares) shareBits.push(`Shared with ${t.active_shares}`);
-                if (t.comment_count) shareBits.push(`${t.comment_count} comment${t.comment_count === 1 ? '' : 's'}`);
-                meta.textContent = shareBits.join(' · ');
+                const card = wvEl('div', 'cl-row takeaway-card');
+                const main = wvEl('div', 'cl-main');
+                const meta = wvEl('div', 'cl-meta');
+                const bits = [formatDate(t.created_at)];
+                if (t.active_shares) bits.push(`Shared with ${t.active_shares}`);
+                if (t.comment_count) bits.push(`${t.comment_count} comment${t.comment_count === 1 ? '' : 's'}`);
+                meta.textContent = bits.join(' · ');
                 if (hasNewSince(t.id, t.latest_comment_at, false)) {
                     const dot = wvEl('span', 'new-dot'); dot.setAttribute('aria-hidden', 'true');
-                    meta.prepend(dot, wvEl('span', 'new-word', 'New comment \u00b7 '));
+                    meta.prepend(dot, wvEl('span', 'new-word', 'New comment · '));
                 }
+                main.append(wvEl('div', 'cl-title', t.title || 'Takeaway'), meta);
                 const body = document.createElement('div'); body.className = 'takeaway-body';
                 body.onclick = (e) => e.stopPropagation();
                 const actions = document.createElement('div'); actions.className = 'session-actions';
-                card.append(label, title);
-                if (shareBits.length) card.append(meta);
-                card.append(body, actions);
+                actions.onclick = (e) => e.stopPropagation();
+                card.append(main, body, actions);
                 const mk = (txt, fn, danger) => {
                     const b = document.createElement('button');
                     b.className = 'sess-btn' + (danger ? ' danger' : '');
@@ -2077,7 +2135,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 mk('Download', async () => { const x = await takeawayFullText(t.id); if (x) downloadTakeaway(x, t.title); });
                 mk('Rename', () => renameTakeaway(t));
                 mk('Delete', () => confirmDeleteTakeaway(t, actions), true);
-                card.onclick = async () => {
+                main.onclick = async () => {
                     if (card.classList.contains('open')) { card.classList.remove('open'); return; }
                     const x = await takeawayFullText(t.id);
                     if (x) { body.innerHTML = wvMd(x); body.classList.add('md'); }
@@ -2086,12 +2144,10 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 };
                 cards.appendChild(card);
             });
-            if (myTakeaways.length > 5) {
-                const toggle = document.createElement('div');
-                toggle.className = 'archived-toggle';
-                toggle.textContent = showAllTakeaways ? 'Show fewer' : `Show all takeaways (${myTakeaways.length})`;
+            if (myTakeaways.length > 5 && foot) {
+                const toggle = wvEl('div', 'archived-toggle', showAllTakeaways ? 'Show fewer' : `Show all ${myTakeaways.length}`);
                 toggle.onclick = () => { showAllTakeaways = !showAllTakeaways; renderTakeaways(); };
-                cards.appendChild(toggle);
+                foot.appendChild(toggle);
             }
         }
         async function renameTakeaway(t) {
@@ -2184,25 +2240,21 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             section.style.display = sharedWithMe.length ? 'block' : 'none';
             let fresh = 0;
             sharedWithMe.forEach(x => {
-                const card = wvEl('div', 'session-card');
-                card.append(
-                    wvEl('div', 'session-card-label', `Shared by ${x.shared_by || 'a Winn builder'} · ${formatDate(x.shared_at)}`),
-                    wvEl('div', 'session-card-title', x.title || 'Takeaway')
-                );
+                const card = wvEl('div', 'cl-row');
+                const main = wvEl('div', 'cl-main');
                 const isNew = hasNewSince(x.object_id, x.latest_comment_at, true);
                 if (isNew) fresh++;
-                const bits = [];
+                const bits = [`From ${x.shared_by || 'a Winn builder'}`, formatDate(x.shared_at)];
                 if (x.comment_count) bits.push(`${x.comment_count} comment${x.comment_count === 1 ? '' : 's'}`);
-                if (isNew || bits.length) {
-                    const meta = wvEl('div', 'session-card-meta', bits.join(' · '));
-                    if (isNew) { const dot = wvEl('span', 'new-dot'); dot.setAttribute('aria-hidden', 'true'); meta.prepend(dot, wvEl('span', 'new-word', (seenMap()[x.object_id] ? 'New comment' : 'New') + (bits.length ? ' \u00b7 ' : ''))); }
-                    card.append(meta);
-                }
-                card.onclick = () => openShared(x.object_id);
+                const meta = wvEl('div', 'cl-meta', bits.join(' · '));
+                if (isNew) { const dot = wvEl('span', 'new-dot'); dot.setAttribute('aria-hidden', 'true'); meta.prepend(dot, wvEl('span', 'new-word', (seenMap()[x.object_id] ? 'New comment' : 'New') + ' · ')); }
+                main.append(wvEl('div', 'cl-title', x.title || 'Takeaway'), meta);
+                main.onclick = () => openShared(x.object_id);
+                card.append(main);
                 cards.appendChild(card);
             });
             const head = document.getElementById('shared-head');
-            if (head) head.textContent = fresh ? `Shared with me \u00b7 ${fresh} new` : 'Shared with me';
+            if (head) { head.textContent = 'Shared with you'; head.append(wvEl('span', 'cl-count', fresh ? `${fresh} new` : String(sharedWithMe.length))); }
             scrollToPendingWork('shared-section');
         }
 
@@ -3153,7 +3205,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.12.0';
+window.APP_VERSION = 'v3.13.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
