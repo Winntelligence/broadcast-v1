@@ -497,6 +497,42 @@
         .pb-link { display: inline-block; margin-top: 9px; font-size: 12.5px; color: var(--accent-light); text-decoration: underline; }
         #winn-container.intro:not(.authed) .privacy-band { border-top: none; padding-top: 0; margin-top: 4px; }
         #winn-container.intro:not(.authed) .winn-contact { text-align: center; }
+        /* ── v3.12.0: sign-in and the signed-in home, simplified to match the front page (Dec 16). ── */
+        .signin-title { font-size: 22px; font-weight: 600; line-height: 1.3; color: var(--text-main); margin-bottom: -14px; }
+        .signin-sub { font-size: 15px; color: var(--text-muted); line-height: 1.5; }
+        .signin-send { width: 100%; padding: 13px 16px; font-size: 15px; border-radius: 10px; }
+        #winn-container.intro.authed .hero-lede-wrap { text-align: center; padding-top: 10px; }
+        #winn-container.intro.authed .intro-heading { font-size: 22px; font-weight: 600; letter-spacing: -0.005em; }
+        #winn-container.intro.authed .signed-in-as { font-size: 12px; margin-top: 4px; }
+        #winn-container.intro.authed .input-row { position: relative; display: block; }
+        #winn-container.intro.authed .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; border-radius: 14px; font-size: 16px; }
+        #winn-container.intro.authed .winn-input::placeholder { color: #7b8bab; }
+        #winn-container.intro.authed .attach-btn { position: absolute; left: 12px; bottom: 12px; width: 40px; height: 40px; }
+        #winn-container.intro.authed .send-btn { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 40px; }
+        #winn-container.intro.authed .attach-chips:empty { display: none; }
+        #winn-container.intro.authed .attach-hint { display: none; }
+        #winn-container.intro.authed.has-sessions #heroPills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        #winn-container.intro.authed #heroPills .home-work a:only-child { grid-column: 1 / -1; }
+        @media (max-width: 520px) { #winn-container.intro.authed.has-sessions #heroPills { grid-template-columns: 1fr; } }
+        #winn-container.intro.authed #heroPills .home-work { display: contents; }
+        #winn-container.intro.authed #heroPills .home-work .hw-new { font-size: 12px; font-weight: 600; color: var(--accent); }
+        #winn-container.intro.authed #heroPills .hero-pill,
+        #winn-container.intro.authed #heroPills .home-work a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14.5px; font-weight: 600; padding: 13px 16px; border-radius: 12px; text-align: center; white-space: normal; border: 1px solid rgba(201,162,39,0.5); background: var(--bg-surface); color: var(--accent-pale); text-decoration: none; cursor: pointer; }
+        #winn-container.intro.authed #heroPills .hero-pill { font-size: 15px; }
+        #winn-container.intro.authed #heroPills #pillResume { grid-column: 1 / -1; }
+        #winn-container.intro.authed #heroPills .hero-pill.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+        #winn-container.intro.authed #heroPills .home-work a:hover { border-color: var(--accent); background: #1a2846; text-decoration: none; }
+        .home-more { display: none; }
+        #winn-container.intro.authed .home-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .home-more a { display: flex; align-items: center; justify-content: center; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(201,162,39,0.4); background: transparent; color: var(--accent-light); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+        .home-more a:hover { border-color: var(--accent); background: rgba(201,162,39,0.06); }
+        @media (max-width: 520px) { #winn-container.intro.authed .home-more { grid-template-columns: 1fr; gap: 10px; } }
+        #winn-container.intro.authed .privacy-band { display: block; border-top: none; padding-top: 0; margin-top: 4px; }
+        #winn-container.intro.authed .trust-strip { display: none; }
+        .pb-authed { display: none; }
+        #winn-container.authed .pb-authed { display: inline; }
+        #winn-container.authed .pb-anon { display: none; }
+        #winn-container.intro.authed .winn-contact { text-align: center; }
         /* Persistent contact line — shown in all entrance states (cold / referred / signed-in home) */
         .winn-contact { display: none; font-size: 12px; color: var(--text-hint); letter-spacing: 0.01em; }
         #winn-container.intro .winn-contact { display: block; }
@@ -505,7 +541,6 @@
         .trust-strip { display: none; font-size: 11.5px; color: var(--text-muted); letter-spacing: 0.01em; line-height: 1.5; border-top: 0.5px solid rgba(157,176,206,0.14); padding-top: 12px; margin-top: 14px; }
         .trust-strip a { color: var(--accent-light); text-decoration: none; white-space: nowrap; }
         .trust-strip a:hover { text-decoration: underline; }
-        #winn-container.intro.authed .trust-strip,
         #panel-returning .trust-strip { display: block; }
 
         .page-divider { width: 100%; max-width: 680px; border: 0; border-top: 0.5px solid #26324d; margin: 48px 0 40px; }
@@ -584,10 +619,8 @@
             <div class="brand-sub">your personal venture advisor</div>
         </div>
         <div id="signin-back" class="signin-back" style="display:none;"><a href="#" onclick="openAnon();return false;">&larr; Keep talking to Winn</a></div>
-        <div class="panel-title">
-            <span>Sign in to save your work — or pick up where you left off.</span>
-        </div>
-        <div class="hint">Free to start. Your email is only used to save your sessions and remember your venture between visits — no spam, and we never sell your data.</div>
+        <div class="panel-title signin-title">Sign in</div>
+        <div class="signin-sub">Save your work and pick up where you left off.</div>
         <div id="signin-shared-note" class="refer-note" style="display:none;">Someone shared a takeaway with you. Sign in with the email address it was sent to, and it will open.</div>
         <button class="btn-google" onclick="handleGoogleSignIn()">
             <svg width="16" height="16" viewBox="0 0 24 24">
@@ -604,10 +637,8 @@
             <div class="divider-line-bar"></div>
         </div>
         <input class="input-field" id="emailInput" type="email" placeholder="your@email.com" autocomplete="email">
-        <div class="btn-row">
-            <button class="btn btn-primary" id="emailBtn" onclick="handleEmail()">Send me a link</button>
-        </div>
-        <div class="hint">Winn will send you a magic link. No password needed.</div>
+        <button class="btn btn-primary signin-send" id="emailBtn" onclick="handleEmail()">Send me a link</button>
+        <div class="hint">We'll email you a sign-in link. No password, no spam, never sold.</div>
     </div>
 
     <!-- PANEL 2: MAGIC LINK SENT -->
@@ -735,15 +766,14 @@
                 </div>
             </div>
             <div id="heroPills">
-                <button class="hero-pill primary" id="pillResume" onclick="heroResume()">Pick up where you left off &rarr;</button>
-                <button class="hero-pill" onclick="heroShare()">Invite a builder</button>
-                <button class="hero-pill" onclick="heroTellStory()">Share a case study</button>
+                <button class="hero-pill primary" id="pillResume" onclick="heroResume()">Pick up where you left off</button>
+                <div class="home-work" id="homeWork"></div>
             </div>
-            <div class="home-work" id="homeWork"></div>
+            <div class="home-more"><a onclick="heroShare()">Invite a builder</a><a onclick="heroTellStory()">Share a case study</a></div>
             <div class="privacy-band">
                 <div class="pb-box">
                     <div class="pb-head"><svg class="pb-lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A227" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Your work stays yours</div>
-                    <div class="pb-items"><span>No account needed to start</span><span>Never sold or published</span><span>Never used to train AI</span></div>
+                    <div class="pb-items"><span class="pb-anon">No account needed to start</span><span>Never sold or published</span><span>Never used to train AI</span><span class="pb-authed">You choose who sees what you share</span></div>
                     <a class="pb-link" href="privacy.html">How Winn protects your work</a>
                 </div>
             </div>
@@ -1244,8 +1274,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             if (authToken && currentUser && inIntro) refreshHomeWork();
             if (authToken && currentUser) {
                 const nm = currentUser.name || (currentUser.email ? currentUser.email.split('@')[0] : '');
-                if (h) { h.textContent = returner ? (nm ? ('Welcome back, ' + nm + '.') : 'Welcome back.') : 'What are you building?'; h.style.color = ''; }
-                ph = returner ? 'What are you working on today?' : 'What are you building?';
+                const first = (nm || '').trim().split(/\s+/)[0] || '';
+                if (h) { h.textContent = returner ? (first ? ('Welcome back, ' + first + '.') : 'Welcome back.') : 'What are you working on?'; h.style.color = ''; }
+                ph = returner ? 'What are you working on today?' : 'A hunch, a side project or a company…';
                 const pr = document.getElementById('pillResume');
                 if (pr) pr.style.display = (allSessions || []).find(isVisibleActive) ? '' : 'none';
             } else if (heroVouch) {
@@ -1802,14 +1833,14 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     const fresh = shared.filter(x => hasNewSince(x.object_id, x.latest_comment_at, true)).length;
                     const link = wvEl('a', null, `Shared with you (${shared.length})`);
                     link.onclick = () => goToMyWork('shared');
-                    if (fresh) link.append(' ', wvEl('span', 'hw-new', `\u00b7 ${fresh} new`));
+                    if (fresh) link.append(' ', wvEl('span', 'hw-new', `${fresh} new`));
                     el.append(link);
                 }
                 if (mine.length) {
                     const fresh = mine.filter(t => hasNewSince(t.id, t.latest_comment_at, false)).length;
                     const link = wvEl('a', null, `My takeaways (${mine.length})`);
                     link.onclick = () => goToMyWork('takeaways');
-                    if (fresh) link.append(' ', wvEl('span', 'hw-new', `\u00b7 new comment${fresh === 1 ? '' : 's'}`));
+                    if (fresh) link.append(' ', wvEl('span', 'hw-new', `new comment${fresh === 1 ? '' : 's'}`));
                     el.append(link);
                 }
                 el.classList.toggle('has-items', !!(shared.length || mine.length));
@@ -3122,7 +3153,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.11.0';
+window.APP_VERSION = 'v3.12.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
