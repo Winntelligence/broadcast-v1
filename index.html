@@ -549,6 +549,28 @@
         .cl-who { font-size: 12.5px; color: var(--text-muted); margin-top: 5px; display: flex; gap: 10px; flex-wrap: wrap; }
         .cl-who a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
         .cl-who a:hover { color: var(--accent-pale); }
+        /* v3.14.0: ventures (stage B3) */
+        #panel-returning.focus-takeaways #spaces-section, #panel-returning.focus-shared #spaces-section,
+        #panel-returning.focus-space #spaces-section, #panel-returning.focus-space #shared-section,
+        #panel-returning.focus-space #takeaways-section { display: none !important; }
+        #panel-returning.focus-space .cl-back { display: block; }
+        #space-view { display: none; }
+        #panel-returning.focus-space #space-view { display: flex; flex-direction: column; gap: 10px; }
+        .sv-notes { background: var(--bg-surface); border: 0.5px solid var(--border-accent); border-radius: 10px; padding: 14px 16px; }
+        .sv-notes-text { font-size: 13.5px; line-height: 1.6; color: var(--text-main); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .sv-notes-text.empty { color: var(--text-muted); }
+        .sv-notes textarea { width: 100%; min-height: 110px; box-sizing: border-box; background: var(--bg-main); color: var(--text-main); border: 0.5px solid var(--border-accent); border-radius: 8px; padding: 10px 12px; font-family: var(--font); font-size: 13.5px; line-height: 1.55; resize: vertical; }
+        .sv-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .sv-hint { font-size: 12px; color: var(--text-muted); }
+        .cl-new-space { display: flex; gap: 8px; padding: 10px 12px 10px 16px; align-items: center; flex-wrap: wrap; }
+        .cl-new-space input, .cl-move select { flex: 1 1 200px; min-width: 0; background: var(--bg-main); color: var(--text-main); border: 0.5px solid var(--border-accent); border-radius: 7px; padding: 7px 10px; font-family: var(--font); font-size: 13px; }
+        .cl-move { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; }
+        .cl-meta .cl-space-name { color: var(--accent-pale); }
+        .space-tag { display: none; font-size: 12px; color: var(--text-muted); padding: 0 24px 8px; }
+        .space-tag a { color: var(--accent-light); text-decoration: none; cursor: pointer; }
+        .space-tag a:hover { text-decoration: underline; }
+        #winn-container:not(.intro) .space-tag.on { display: block; }
+        #winn-container.intro.in-space #heroPills, #winn-container.intro.in-space .home-more { display: none !important; }
         /* v3.13.1: My takeaways / Shared with you as their own view */
         .cl-back { display: none; font-size: 13px; margin-bottom: 8px; }
         .cl-back a { color: var(--accent-light); text-decoration: none; }
@@ -730,7 +752,17 @@
                 <div id="returning-greeting" class="cl-heading">Your conversations</div>
                 <div class="cl-who"><span id="cl-who-email"></span><a href="#" onclick="signOut();return false;">Sign out</a></div>
             </div>
-            <button class="btn btn-primary cl-new" onclick="startNewSession()">New conversation</button>
+            <button class="btn btn-primary cl-new" id="cl-new-btn" onclick="onNewConversation()">New conversation</button>
+        </div>
+        <div id="space-view" class="cl-section">
+            <div class="takeaways-head">Standing notes for Winn</div>
+            <div class="sv-notes" id="sv-notes"></div>
+            <div class="sv-row" id="sv-actions"></div>
+        </div>
+        <div id="spaces-section" class="cl-section">
+            <div class="takeaways-head" id="spaces-head">Ventures</div>
+            <div id="space-cards" class="cl-list"></div>
+            <div id="spaces-foot" class="cl-foot"></div>
         </div>
         <div id="shared-section" class="cl-section">
             <div class="takeaways-head" id="shared-head">Shared with you</div>
@@ -783,6 +815,7 @@
             </div>
         </div>
         <div class="winn-messages" id="messages"></div>
+        <div class="space-tag" id="spaceTag"></div>
         <div class="winn-input-area">
             <div class="hero-lede-wrap">
                 <div class="intro-heading" id="introHeading">What are you working on?</div>
@@ -1331,6 +1364,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 const first = (nm || '').trim().split(/\s+/)[0] || '';
                 if (h) { h.textContent = returner ? (first ? ('Welcome back, ' + first + '.') : 'Welcome back.') : 'What are you working on?'; h.style.color = ''; }
                 ph = returner ? 'What are you working on today?' : 'A hunch, a side project or a company…';
+                const spx = !currentSession && pendingSpaceId ? spaceById(pendingSpaceId) : null;
+                if (spx && h) { h.textContent = 'New conversation in ' + spx.name; ph = 'What do you want to work on?'; }
                 const pr = document.getElementById('pillResume');
                 if (pr) pr.style.display = (allSessions || []).find(isVisibleActive) ? '' : 'none';
             } else if (heroVouch) {
@@ -1661,6 +1696,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 // No empty session row is created -- openWinn(false) defers
                 // session creation to first send.
                 allSessions = data.sessions || [];
+                loadSpaces(); // v3.14.0
                 if (landOnComposer) { startNewSession(); return; }
 
                 showReturningPanel(data.user, data.sessions);
@@ -1730,6 +1766,195 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         let allSessions = [];
         let showArchived = false;
         let showAllConvs = false;
+        // v3.14.0: ventures (stage B3). mySpaces from list_my_spaces; a new
+        // conversation started inside a venture carries pendingSpaceId on its
+        // first message, and the worker checks it is the builder's own.
+        let mySpaces = [];
+        let pendingSpaceId = null;
+        let focusSpaceId = null;
+        let showArchivedSpaces = false;
+        function spaceById(id) { return id ? (mySpaces.find(v => v.id === id) || null) : null; }
+        async function loadSpaces() {
+            if (!authToken) { mySpaces = []; return; }
+            try {
+                await ensureFreshToken();
+                const res = await wvRpc('list_my_spaces');
+                if (res.ok) mySpaces = (await res.json()) || [];
+            } catch (e) {}
+            renderSpaces(); updateSpaceTag();
+            if (workFocus === 'space') { if (spaceById(focusSpaceId)) renderSpaceView(); else clearWorkFocus(); }
+        }
+        function chatSpace() {
+            if (currentSession && currentSession.space_id) return spaceById(currentSession.space_id) || { id: currentSession.space_id, name: 'a venture' };
+            if (!currentSession && pendingSpaceId) return spaceById(pendingSpaceId);
+            return null;
+        }
+        function updateSpaceTag() {
+            const el = document.getElementById('spaceTag');
+            const c = document.getElementById('winn-container');
+            const sp = authToken ? chatSpace() : null;
+            if (c) c.classList.toggle('in-space', !!sp);
+            if (!el) return;
+            el.innerHTML = '';
+            el.classList.toggle('on', !!sp);
+            if (!sp) return;
+            const a = wvEl('a', null, sp.name || 'a venture');
+            a.onclick = () => openSpace(sp.id);
+            el.append('In ', a);
+        }
+        function onNewConversation() {
+            if (workFocus === 'space' && focusSpaceId) startNewSession(focusSpaceId);
+            else startNewSession();
+        }
+        function openSpace(id) {
+            if (document.getElementById('panel-returning').classList.contains('active') && spaceById(id)) {
+                setWorkFocus('space', id); renderSessionCards(); renderSpaceView(); window.scrollTo(0, 0);
+            } else { pendingWorkFocus = 'space'; pendingFocusSpace = id; loadUserAndSessions(); }
+        }
+        let pendingFocusSpace = null;
+        function renderSpaces() {
+            const section = document.getElementById('spaces-section');
+            const list = document.getElementById('space-cards');
+            const head = document.getElementById('spaces-head');
+            const foot = document.getElementById('spaces-foot');
+            if (!section || !list) return;
+            section.style.display = authToken ? 'block' : 'none';
+            list.innerHTML = ''; if (foot) foot.innerHTML = '';
+            const active = mySpaces.filter(v => !v.archived), archived = mySpaces.filter(v => v.archived);
+            const shown = showArchivedSpaces ? archived : active;
+            if (head) { head.textContent = showArchivedSpaces ? 'Archived ventures' : 'Ventures'; if (shown.length) head.append(wvEl('span', 'cl-count', String(shown.length))); }
+            if (!shown.length) list.appendChild(wvEl('div', 'cl-empty', showArchivedSpaces ? 'No archived ventures.' : 'Keep a venture\u2019s conversations together, with notes Winn reads in each one.'));
+            shown.forEach(v => {
+                const row = wvEl('div', 'cl-row'); const main = wvEl('div', 'cl-main');
+                const n = v.conversation_count || 0;
+                main.append(wvEl('div', 'cl-title', v.name), wvEl('div', 'cl-meta', `${n} conversation${n === 1 ? '' : 's'}${v.last_active ? ' \u00b7 ' + formatDate(v.last_active) : ''}`));
+                main.onclick = () => openSpace(v.id);
+                row.append(main); list.appendChild(row);
+            });
+            if (!showArchivedSpaces) {
+                const add = wvEl('div', 'archived-toggle', '+ New venture');
+                add.onclick = () => showNewSpaceForm(list);
+                foot.appendChild(add);
+            }
+            if (archived.length || showArchivedSpaces) {
+                const t = wvEl('div', 'archived-toggle', showArchivedSpaces ? '\u2190 Back to ventures' : `Archived (${archived.length})`);
+                t.onclick = () => { showArchivedSpaces = !showArchivedSpaces; renderSpaces(); };
+                foot.appendChild(t);
+            }
+        }
+        function showNewSpaceForm(list, after) {
+            if (list.querySelector('.cl-new-space')) return;
+            const row = wvEl('div', 'cl-row cl-new-space');
+            const inp = wvEl('input'); inp.placeholder = 'Venture name'; inp.maxLength = 80;
+            const ok = wvEl('button', 'sess-btn', 'Create'); const no = wvEl('button', 'sess-btn', 'Cancel');
+            const msg = wvEl('span', 'sv-hint');
+            const go = async () => {
+                const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+                ok.disabled = true;
+                const id = await createSpace(name);
+                if (!id) { ok.disabled = false; msg.textContent = 'Couldn\u2019t create it \u2014 try again.'; return; }
+                if (after) after(id); else openSpace(id);
+            };
+            ok.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); if (e.key === 'Escape') row.remove(); };
+            no.onclick = () => row.remove();
+            row.append(inp, ok, no, msg);
+            list.prepend(row); inp.focus();
+        }
+        async function createSpace(name) {
+            try {
+                await ensureFreshToken();
+                const res = await wvRpc('create_space', { p_name: name, p_notes: '' });
+                if (!res.ok) return null;
+                const id = await res.json();
+                await loadSpaces();
+                return id;
+            } catch (e) { return null; }
+        }
+        async function spaceRpc(fn, args) {
+            try { await ensureFreshToken(); const res = await wvRpc(fn, args); return res.ok; } catch (e) { return false; }
+        }
+        function renderSpaceView() {
+            const v = spaceById(focusSpaceId); if (!v) return;
+            const h = document.getElementById('returning-greeting'); if (h) h.textContent = v.name;
+            const box = document.getElementById('sv-notes'), acts = document.getElementById('sv-actions');
+            box.innerHTML = ''; acts.innerHTML = '';
+            const showText = () => {
+                box.innerHTML = '';
+                const t = wvEl('div', 'sv-notes-text' + (v.notes ? '' : ' empty'), v.notes || 'Nothing yet. Write what Winn should keep in mind in every conversation about this venture: who is involved, what stays private, how you want it to work with you.');
+                const edit = wvEl('button', 'sess-btn', v.notes ? 'Edit notes' : 'Write notes');
+                edit.style.marginTop = '10px';
+                edit.onclick = showEdit;
+                box.append(t, edit);
+            };
+            const showEdit = () => {
+                box.innerHTML = '';
+                const ta = wvEl('textarea'); ta.maxLength = 2000; ta.value = v.notes || '';
+                const save = wvEl('button', 'sess-btn', 'Save'); const cancel = wvEl('button', 'sess-btn', 'Cancel');
+                const hint = wvEl('span', 'sv-hint', 'Winn reads these in every conversation in this venture.');
+                const row = wvEl('div', 'sv-row'); row.style.marginTop = '8px'; row.append(save, cancel, hint);
+                save.onclick = async () => {
+                    save.disabled = true;
+                    if (await spaceRpc('update_space', { p_space_id: v.id, p_name: null, p_notes: ta.value })) { v.notes = ta.value; showText(); }
+                    else { save.disabled = false; hint.textContent = 'Couldn\u2019t save \u2014 try again.'; }
+                };
+                cancel.onclick = showText;
+                box.append(ta, row); ta.focus();
+            };
+            showText();
+            const mk = (label, fn, danger) => { const b = wvEl('button', 'sess-btn' + (danger ? ' danger' : ''), label); b.onclick = fn; acts.appendChild(b); return b; };
+            mk('Rename', async () => {
+                const name = window.prompt('Rename this venture:', v.name); if (name === null) return;
+                const nt = name.trim(); if (!nt || nt === v.name) return;
+                if (await spaceRpc('update_space', { p_space_id: v.id, p_name: nt, p_notes: null })) { await loadSpaces(); }
+            });
+            mk(v.archived ? 'Unarchive' : 'Archive', async () => { if (await spaceRpc('archive_space', { p_space_id: v.id, p_archived: !v.archived })) await loadSpaces(); });
+            mk('Delete venture', () => {
+                acts.innerHTML = '';
+                const q = wvEl('span', 'sess-confirm', 'Delete this venture and its notes? Its conversations stay in your list.');
+                const yes = wvEl('button', 'sess-btn danger', 'Delete'); const no = wvEl('button', 'sess-btn', 'Keep');
+                yes.onclick = async () => {
+                    yes.disabled = true;
+                    if (await spaceRpc('delete_space', { p_space_id: v.id })) {
+                        allSessions.forEach(s => { if (s.space_id === v.id) s.space_id = null; });
+                        mySpaces = mySpaces.filter(x => x.id !== v.id);
+                        clearWorkFocus(); renderSpaces(); loadSpaces();
+                    } else { yes.disabled = false; q.textContent = 'Couldn\u2019t delete \u2014 try again.'; }
+                };
+                no.onclick = renderSpaceView;
+                acts.append(q, yes, no);
+            }, true);
+            const nb = document.getElementById('cl-new-btn'); if (nb) nb.textContent = 'New conversation in this venture';
+        }
+        function showMoveMenu(session, card) {
+            const actions = card.querySelector('.session-actions'); if (!actions) return;
+            actions.innerHTML = '';
+            const wrap = wvEl('div', 'cl-move');
+            const sel = wvEl('select');
+            const opt = (val, text) => { const o = wvEl('option', null, text); o.value = val; sel.appendChild(o); };
+            mySpaces.filter(v => !v.archived && v.id !== session.space_id).forEach(v => opt(v.id, v.name));
+            opt('__new', 'New venture\u2026');
+            if (session.space_id) opt('__out', 'Take it out of ' + ((spaceById(session.space_id) || {}).name || 'its venture'));
+            const go = wvEl('button', 'sess-btn', 'Move'); const no = wvEl('button', 'sess-btn', 'Cancel');
+            const msg = wvEl('span', 'sv-hint');
+            go.onclick = async (e) => {
+                e.stopPropagation();
+                let target = sel.value;
+                if (target === '__new') {
+                    const name = window.prompt('Name the new venture:', ''); if (name === null || !name.trim()) return;
+                    go.disabled = true; target = await createSpace(name.trim());
+                    if (!target) { go.disabled = false; msg.textContent = 'Couldn\u2019t create it \u2014 try again.'; return; }
+                }
+                const to = target === '__out' ? null : target;
+                go.disabled = true;
+                if (await spaceRpc('move_session_to_space', { p_session_id: session.id, p_space_id: to })) {
+                    session.space_id = to; renderSessionCards(); loadSpaces();
+                } else { go.disabled = false; msg.textContent = 'Couldn\u2019t move it \u2014 try again.'; }
+            };
+            no.onclick = (e) => { e.stopPropagation(); renderSessionCards(); };
+            sel.onclick = (e) => e.stopPropagation();
+            wrap.append(wvEl('span', 'sv-hint', 'Move to'), sel, go, no, msg);
+            actions.appendChild(wrap);
+        }
         const CONV_SHOWN = 8;
 
         function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -1748,8 +1973,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             showAllConvs = false;
             const who = document.getElementById('cl-who-email');
             if (who) who.textContent = (user && user.email) ? `Signed in as ${user.email}` : '';
-            setWorkFocus(pendingWorkFocus); pendingWorkFocus = null;
+            setWorkFocus(pendingWorkFocus, pendingFocusSpace); pendingWorkFocus = null; pendingFocusSpace = null;
             renderSessionCards();
+            renderSpaces(); loadSpaces();
             showPanel('panel-returning');
             window.scrollTo(0, 0);
             loadTakeaways();
@@ -1762,12 +1988,13 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const head = document.getElementById('conv-head');
             cards.innerHTML = '';
             if (foot) foot.innerHTML = '';
-            const all = allSessions.filter(s => showArchived ? s.archived : isVisibleActive(s));
+            const inSpace = workFocus === 'space' && focusSpaceId;
+            const all = allSessions.filter(s => (inSpace ? s.space_id === focusSpaceId : true) && (showArchived ? s.archived : isVisibleActive(s)));
             if (head) { head.textContent = showArchived ? 'Archived conversations' : 'Conversations'; if (all.length) head.append(wvEl('span', 'cl-count', String(all.length))); }
-            const list = (showArchived || showAllConvs) ? all : all.slice(0, CONV_SHOWN);
+            const list = (showArchived || showAllConvs || inSpace) ? all : all.slice(0, CONV_SHOWN);
 
             if (list.length === 0) {
-                cards.appendChild(wvEl('div', 'cl-empty', showArchived ? 'No archived conversations.' : 'No conversations yet. Start one with New conversation.'));
+                cards.appendChild(wvEl('div', 'cl-empty', showArchived ? 'No archived conversations.' : inSpace ? 'No conversations in this venture yet. Start one above, or move one here with \u22ef on any conversation.' : 'No conversations yet. Start one with New conversation.'));
             }
 
             list.forEach((session) => {
@@ -1785,9 +2012,12 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     cards.querySelectorAll('.cl-row.menu').forEach(r => r.classList.remove('menu'));
                     if (!was) card.classList.add('menu');
                 };
+                const meta = wvEl('div', 'cl-meta', `${formatDate(session.updated_at)} · ${n} exchange${n !== 1 ? 's' : ''}`);
+                const sp = !inSpace && session.space_id ? spaceById(session.space_id) : null;
+                if (sp) meta.prepend(wvEl('span', 'cl-space-name', sp.name), ' \u00b7 ');
                 main.append(
                     wvEl('div', 'cl-title', listTitle(session.title, 'Conversation')),
-                    wvEl('div', 'cl-meta', `${formatDate(session.updated_at)} · ${n} exchange${n !== 1 ? 's' : ''}`),
+                    meta,
                     more
                 );
                 const actions = wvEl('div', 'session-actions');
@@ -1799,6 +2029,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     b.onclick = (e) => { e.stopPropagation(); fn(session, card); };
                     actions.appendChild(b);
                 };
+                mk('Move to venture', showMoveMenu);
                 mk('Rename', renameSession);
                 if (session.archived) mk('Unarchive', (s) => archiveSession(s, false));
                 else mk('Archive', (s) => archiveSession(s, true));
@@ -1807,7 +2038,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 cards.appendChild(card);
             });
 
-            if (!showArchived && all.length > CONV_SHOWN) {
+            if (!showArchived && !inSpace && all.length > CONV_SHOWN) {
                 const t = wvEl('div', 'archived-toggle', showAllConvs ? 'Show fewer' : `Show all ${all.length}`);
                 t.onclick = () => { showAllConvs = !showAllConvs; renderSessionCards(); };
                 foot.appendChild(t);
@@ -1841,9 +2072,10 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             openThreadWithHistory(true);
         }
 
-        function startNewSession() {
+        function startNewSession(spaceId) {
             currentSession = null;
             history = [];
+            pendingSpaceId = (typeof spaceId === 'string' && spaceId) ? spaceId : null;
             openWinn(false);
         }
 
@@ -1875,6 +2107,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             }
 
             setupInput();
+            updateSpaceTag();
         }
 
         function goHome() { loadUserAndSessions(); }
@@ -1888,15 +2121,19 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             pendingWorkFocus = which === 'shared' ? 'shared' : 'takeaways';
             loadUserAndSessions();
         }
-        function setWorkFocus(which) {
+        function setWorkFocus(which, spaceId) {
             workFocus = which || null;
+            focusSpaceId = workFocus === 'space' ? (spaceId || null) : null;
             const panel = document.getElementById('panel-returning');
             if (!panel) return;
             panel.classList.toggle('focus-takeaways', workFocus === 'takeaways');
             panel.classList.toggle('focus-shared', workFocus === 'shared');
+            panel.classList.toggle('focus-space', workFocus === 'space');
             const h = document.getElementById('returning-greeting');
-            if (h) h.textContent = workFocus === 'takeaways' ? 'My takeaways' : workFocus === 'shared' ? 'Shared with you' : 'Your conversations';
+            if (h) h.textContent = workFocus === 'takeaways' ? 'My takeaways' : workFocus === 'shared' ? 'Shared with you' : workFocus === 'space' ? ((spaceById(focusSpaceId) || {}).name || 'Venture') : 'Your conversations';
+            const nb = document.getElementById('cl-new-btn'); if (nb) nb.textContent = workFocus === 'space' ? 'New conversation in this venture' : 'New conversation';
             showAllTakeaways = workFocus === 'takeaways';
+            showArchived = false;
         }
         function clearWorkFocus() {
             setWorkFocus(null);
@@ -3171,7 +3408,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                             // INVITE v1: the per-invite ?inv token; worker ties the
                             // new session to the invitation and stamps arrival.
                             inv: !authToken ? (inviteToken || null) : undefined,
-                            attachments: outAttachments
+                            attachments: outAttachments,
+                            // v3.14.0: the first message of a conversation started inside a venture
+                            spaceId: (!currentSession && authToken && pendingSpaceId) ? pendingSpaceId : undefined
                         })
                     });
                 };
@@ -3208,7 +3447,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     addMsg('winn', reply, true, null, true);
 
                     if (data.sessionId && !currentSession) {
-                        currentSession = { id: data.sessionId };
+                        currentSession = { id: data.sessionId, space_id: (authToken && pendingSpaceId) || null };
+                        pendingSpaceId = null;
+                        updateSpaceTag();
                         if (authToken) saveSessionLocal(currentSession);
                     }
                     if (pendingDiscussComment && currentSession && currentSession.id) {
@@ -3244,7 +3485,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.13.1';
+window.APP_VERSION = 'v3.14.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
