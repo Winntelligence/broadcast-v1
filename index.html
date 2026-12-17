@@ -834,7 +834,7 @@
                 <div class="save-ask-err" id="saveAskErr"></div>
                 <div class="save-ask-foot">I only use your email to remember your venture and send you this. No spam, and I never sell your data. <a href="#" onclick="dismissAsk();return false;">No thanks</a></div>
             </div>
-            <div class="discuss-hint" id="discussHint">Your advisor's comment is in the box below. Add what you make of it where the cursor is, then send.</div>
+            <div class="discuss-hint" id="discussHint">The comment is in the box below. Add what you make of it where the cursor is, then send.</div>
             <div class="input-row">
                 <button type="button" class="attach-btn" id="attachBtn" title="Attach a slide, a screenshot, or a whole document (PDF)" onclick="attachClick()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
                 <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple style="display:none" onchange="handleAttachSelect(event)">
@@ -2275,12 +2275,13 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         }
         function downloadTakeaway(text, title) {
             const ymd = new Date().toISOString().slice(0, 10);
-            const md = `# ${title || 'Takeaway from Winn'}\n\n_${ymd}_\n\n${text}\n`;
+            const md = `# ${title || 'From Winn'}\n\n_${ymd}_\n\n${text}\n`;
+            const slug = String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 50);
             const blob = new Blob([md], { type: 'text/markdown' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `winn_takeaway_${ymd}.md`;
+            a.download = slug ? `winn_${slug}_${ymd}.md` : `winn_${ymd}.md`;
             document.body.appendChild(a); a.click(); a.remove();
             URL.revokeObjectURL(url);
         }
@@ -2302,24 +2303,53 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         function forgetSaved(oid) {
             try { const m = savedMap(); Object.keys(m).forEach(k => { if (m[k] === oid) delete m[k]; }); localStorage.setItem(SAVED_KEY, JSON.stringify(m)); } catch (e) {}
         }
+        async function saveReply(text, title) {
+            await ensureFreshToken();
+            const res = await wvRpc('save_takeaway', { p_session_id: currentSession.id, p_content: text, p_title: title || null });
+            if (!res.ok) throw new Error('save failed');
+            let oid = null;
+            try { oid = await res.json(); } catch (e2) {}
+            if (typeof oid === 'string' && WV_UUID.test(oid)) { recordSaved(currentSession.id, text, oid); return oid; }
+            throw new Error('no id');
+        }
+        function markSavedButton(row, oid) {
+            const sb = row && row.querySelector('button[data-role="save"]');
+            if (sb) { sb.classList.add('done'); sb.textContent = 'Saved \u00b7 Open'; sb.dataset.oid = oid; sb.disabled = false; }
+        }
         async function saveTakeaway(b, text, title) {
             if (b.classList.contains('done')) { if (b.dataset.oid) openShared(b.dataset.oid); return; }
             if (b.disabled) return;
             if (!authToken || !currentSession || !currentSession.id) { keepFlash(b, 'Sign in to save'); return; }
             b.disabled = true; b.textContent = 'Saving…';
             try {
-                await ensureFreshToken();
-                const res = await wvRpc('save_takeaway', { p_session_id: currentSession.id, p_content: text, p_title: title || null });
-                if (!res.ok) throw new Error('save failed');
-                let oid = null;
-                try { oid = await res.json(); } catch (e2) {}
-                b.disabled = false; b.classList.add('done');
-                b.textContent = 'Saved \u00b7 Open';
-                if (typeof oid === 'string' && WV_UUID.test(oid)) { b.dataset.oid = oid; recordSaved(currentSession.id, text, oid); }
+                const oid = await saveReply(text, title);
+                markSavedButton(b.parentNode, oid);
             } catch (e) {
                 b.disabled = false; b.textContent = 'Save as takeaway';
                 keepFlash(b, "Couldn't save — try again", 2600);
             }
+        }
+        // v3.15.0: Share under every reply. Saves it if it isn't saved yet, asks
+        // for a title when the reply has none of its own, then opens the share box.
+        async function shareReply(b, text) {
+            if (b.disabled) return;
+            if (!authToken || !currentSession || !currentSession.id) { keepFlash(b, 'Sign in to share'); return; }
+            const row = b.parentNode;
+            const sb = row && row.querySelector('button[data-role="save"]');
+            let oid = (sb && sb.dataset.oid) || savedMap()[currentSession.id + '|' + textKey(text)] || null;
+            if (!oid) {
+                let title = suggestTitle(text);
+                if (!title) {
+                    const t = window.prompt('Give it a title. This is what the person you share it with will see first:', firstSentence(text));
+                    if (t === null) return;
+                    title = t.trim().slice(0, 80) || null;
+                }
+                b.disabled = true; b.textContent = 'Saving…';
+                try { oid = await saveReply(text, title); markSavedButton(row, oid); }
+                catch (e) { b.disabled = false; b.textContent = 'Share'; keepFlash(b, "Couldn't save it — try again", 2600); return; }
+                b.disabled = false; b.textContent = 'Share';
+            }
+            openShared(oid, { focusShare: true });
         }
         function addKeepRow(msgDiv, text) {
             const row = document.createElement('div');
@@ -2331,10 +2361,14 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 row.appendChild(b);
             };
             mk('Copy', (b) => copyTakeaway(b, cleanDocMarkers(text)));
-            mk('Download', () => downloadTakeaway(cleanDocMarkers(text), firstDocTitle(text)));
-            if (authToken) mk('Save as takeaway', (b) => saveTakeaway(b, text, firstDocTitle(text)));
+            mk('Download', () => downloadTakeaway(cleanDocMarkers(text), suggestTitle(text)));
+            if (authToken) {
+                mk('Save as takeaway', (b) => saveTakeaway(b, text, suggestTitle(text)));
+                row.lastChild.dataset.role = 'save';
+                mk('Share', (b) => shareReply(b, text));
+            }
             const known = (authToken && currentSession && currentSession.id) ? savedMap()[currentSession.id + '|' + textKey(text)] : null;
-            if (known) { const sb = row.lastChild; sb.classList.add('done'); sb.textContent = 'Saved \u00b7 Open'; sb.dataset.oid = known; }
+            if (known) markSavedButton(row, known);
             msgDiv.appendChild(row);
         }
 
@@ -2405,7 +2439,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     b.onclick = (e) => { e.stopPropagation(); fn(b); };
                     actions.appendChild(b);
                 };
-                mk(t.active_shares || t.comment_count ? 'Manage sharing' : 'Share with my advisor', () => openShared(t.id, { focusShare: true }));
+                mk(t.active_shares || t.comment_count ? 'Manage sharing' : 'Share', () => openShared(t.id, { focusShare: true }));
                 mk('Copy', async (b) => { const x = await takeawayFullText(t.id); if (x) copyTakeaway(b, x); });
                 mk('Download', async () => { const x = await takeawayFullText(t.id); if (x) downloadTakeaway(x, t.title); });
                 mk('Rename', () => renameTakeaway(t));
@@ -2714,8 +2748,8 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             list.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
             const row = wvEl('div', 'share-row');
             const input = document.createElement('input');
-            input.type = 'email'; input.className = 'input-field'; input.placeholder = "Add an advisor by email"; input.autocomplete = 'email';
-            input.setAttribute('aria-label', "Advisor's email");
+            input.type = 'email'; input.className = 'input-field'; input.placeholder = "Share with someone by email"; input.autocomplete = 'email';
+            input.setAttribute('aria-label', "Their email address");
             const btn = wvEl('button', 'btn btn-primary', 'Share');
             btn.type = 'button';
             row.append(input, btn);
@@ -2819,7 +2853,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             const list = wvEl('div', 'comment-list');
             const ta = document.createElement('textarea');
             ta.className = 'input-field'; ta.rows = 3; ta.maxLength = 8000;
-            ta.placeholder = obj.is_owner ? 'Reply to your advisor…' : `Leave a comment for ${obj.owner_name}…`;
+            ta.placeholder = obj.is_owner ? 'Reply…' : `Reply to ${obj.owner_name}…`;
             ta.setAttribute('aria-label', 'Comment');
             const row = wvEl('div', 'btn-row');
             const btn = wvEl('button', 'btn btn-ghost', 'Post comment');
@@ -2843,7 +2877,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 btn.disabled = false;
             };
             side.append(blk);
-            const quiet = wvEl('div', 'comments-quiet', 'Share it with an advisor to start a conversation here. Only the people you share it with will see it.');
+            const quiet = wvEl('div', 'comments-quiet', 'Share it with someone to start a conversation here. Only the people you share it with will see it.');
             side.append(quiet);
             obj._cblk = blk; obj._cquiet = quiet;
             await loadComments(obj, list, tabBtn);
@@ -2904,7 +2938,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         function discussWithWinn(obj, c) {
             if (!obj.is_owner) return;
             const text = (obj.content && obj.content.text) || '';
-            const head = `My advisor ${c.author_name} commented on a takeaway from one of our conversations:\n\n"${c.body}"\n\nWhat I make of it: `;
+            const head = `${c.author_name} commented on a document I shared from one of our conversations:\n\n"${c.body}"\n\nWhat I make of it: `;
             const prefill = head + `\n\n— The takeaway, for context —\n\n${text}`;
             viewingShared = null;
             startNewSession();
@@ -2999,6 +3033,23 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             return String(text || '')
                 .replace(new RegExp('<<<WINN DOC\\s*(?:\\[[^\\]\\n]{1,24}\\]|(?:' + WINN_DOC_KINDS + ')\\b)?\\s*:?[ \\t]*([^\\n]*)\\n', 'gi'), (m, t) => (t.trim() ? '## ' + t.trim() + '\n\n' : ''))
                 .replace(/\n?END WINN DOC>>>/g, '');
+        }
+        // v3.15.0: a title for a reply that is saved, shared or downloaded:
+        // the document's title, else its first heading, else its first bold line.
+        function suggestTitle(text) {
+            const t = firstDocTitle(text); if (t) return t.slice(0, 80);
+            const clean = cleanDocMarkers(String(text || ''));
+            const h = clean.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m);
+            if (h) return h[1].replace(/\*\*|__/g, '').trim().slice(0, 80) || null;
+            const bold = clean.match(/^\s*\*\*([^*\n]{3,80})\*\*\s*$/m);
+            if (bold) return bold[1].trim();
+            return null;
+        }
+        function firstSentence(text) {
+            const plain = cleanDocMarkers(String(text || '')).replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+            const m = plain.match(/^(.{8,90}?[.?!:])(\s|$)/);
+            let x = m ? m[1] : plain.slice(0, 80);
+            return x.replace(/[:.]$/, '').trim();
         }
         function firstDocTitle(text) {
             WINN_DOC_RE.lastIndex = 0;
@@ -3101,7 +3152,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                     let shareB = null;
                     const addShare = (oid) => {
                         if (shareB || !oid) return;
-                        shareB = btn('Share with my advisor', () => { closeDocPanel(); openShared(oid, { focusShare: true }); });
+                        shareB = btn('Share', () => { closeDocPanel(); openShared(oid, { focusShare: true }); });
                         const verEl = bar.querySelector('.dp-ver');
                         if (verEl) bar.insertBefore(shareB, verEl);
                     };
@@ -3485,7 +3536,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.14.0';
+window.APP_VERSION = 'v3.15.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
