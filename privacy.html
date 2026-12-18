@@ -40,7 +40,10 @@
   section:first-of-type { border-top: none; }
   h2 { font-size: 15px; font-weight: 600; color: var(--accent-pale); margin: 0 0 7px; letter-spacing: 0.01em; }
   p { font-size: 14px; color: var(--text-muted); margin: 0; max-width: 62ch; }
-  p + p { margin-top: 10px; }
+  p + p, p + ul, ul + p { margin-top: 10px; }
+  ul { margin: 8px 0 0; padding-left: 20px; max-width: 62ch; }
+  li { font-size: 14px; color: var(--text-muted); margin: 4px 0; }
+  li b { color: var(--text-main); font-weight: 600; }
   p b { color: var(--text-main); font-weight: 600; }
   a.inline { color: var(--accent-light); text-decoration: none; }
   a.inline:hover { text-decoration: underline; }
@@ -62,36 +65,60 @@
 
     <div class="body">
       <h1>How Winn handles your data</h1>
-      <p class="lede">Plain answers to the real questions &mdash; what you share, where it goes, and who can see it.</p>
+      <p class="lede">Plain answers to the real questions: what Winn saves, who can see it, and what to leave out.</p>
 
       <section>
-        <h2>You don't need an account</h2>
-        <p>You can use Winn anonymously. A session lives in your browser until you choose to sign in &mdash; nothing personal is required to start.</p>
+        <h2>The short version</h2>
+        <ul>
+          <li>Your work is <b>never sold, never published,</b> and <b>never used to train AI</b>.</li>
+          <li>Only you see your conversations and ventures. A document you share is seen only by the people you name, for as long as you allow.</li>
+          <li>We review conversations to improve the coaching. You can ask us not to review yours.</li>
+          <li>Keep confidential material out: describe it instead.</li>
+        </ul>
       </section>
 
       <section>
-        <h2>If you sign in</h2>
-        <p>The one thing Winn asks for is an email &mdash; your account. It lets Winn remember your venture between visits, and it's how you'll share, collaborate, and connect with others as Winn grows. Your email and your sessions are stored only to make that work, and are <b>never sold, rented, or handed to anyone else</b>.</p>
+        <h2>Trying Winn without an account</h2>
+        <p>You can try Winn without signing in. Your conversation is saved with no name or email attached, and you can return to it in the same browser. Sign in with your email and Winn remembers your work wherever you are.</p>
+      </section>
+
+      <section>
+        <h2>What Winn saves when you sign in</h2>
+        <p>Signing in takes only your email. Winn then saves your work so it can pick up where you left off:</p>
+        <ul>
+          <li>your conversations, including the text of any document you attach;</li>
+          <li>your ventures and the notes you write for them;</li>
+          <li>the documents you save, and the comments on the ones you share.</li>
+        </ul>
+        <p>It stays until you delete it.</p>
+      </section>
+
+      <section>
+        <h2>Who can see it</h2>
+        <p><b>You.</b> Your conversations, ventures and saved documents are yours alone. Other people using Winn never see them.</p>
+        <p><b>The people you share a document with.</b> When you share, you name each person by email. They see that one document and its comments, nothing else: not your conversations, not your other documents. You can end anyone's access at any time.</p>
+        <p><b>Us, to improve the coaching.</b> Winn is early, and we review conversations to learn where it helps and where it falls short. Mostly that is an automated summary with names and identifying details taken out. Occasionally, to fix a specific problem, we read the conversation itself. If you'd rather we didn't review yours, email <a class="inline" href="mailto:winn@winntelligence.ai">winn@winntelligence.ai</a> and we'll leave your conversations out.</p>
+        <p>Inviting someone to Winn sends them only the invitation, never your work.</p>
+      </section>
+
+      <section>
+        <h2>What to leave out</h2>
+        <p>Don't give Winn anything you've promised to keep confidential, such as material under an NDA or a customer's private data. Don't give it other people's personal details, or any passwords or account numbers. Describe it instead. "Customer A: three sites, about $40k a year, renews in March" gives Winn what it needs to help, without the name.</p>
       </section>
 
       <section>
         <h2>The AI behind Winn</h2>
-        <p>What you tell Winn is <b>never used to train AI models</b>. Winn is built on Anthropic's Claude, whose commercial terms prohibit training on your input and delete it within 30 days. (<a class="inline" href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">Anthropic's policy</a>.)</p>
+        <p>Winn is built on Anthropic's Claude, used through Anthropic's commercial service. Anthropic does not train its models on what you send through that service. It deletes your inputs and its replies within 30 days, except where it must hold something longer to enforce its usage policy or to comply with the law. (Anthropic: <a class="inline" href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">training</a> &middot; <a class="inline" href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">how long it holds data</a>.)</p>
       </section>
 
       <section>
         <h2>When Winn searches or reads a link</h2>
-        <p>If you're signed in, Winn can search the web or read a link you share, when an outside fact matters to your question. The search words and the link go through Anthropic's web tools to the public web. Winn reads only public pages: it never signs in anywhere, and it can't see pages behind a login. Every reply that uses the web lists its sources underneath.</p>
+        <p>If you're signed in, Winn can search the web or read a link you share, when an outside fact matters to your question. The search words and the link go through Anthropic's web tools to the public web, and the site being read sees the visit, as it would any visit. Winn reads only public pages: it never signs in anywhere, and it can't see pages behind a login. Every reply that uses the web lists its sources underneath.</p>
       </section>
 
       <section>
-        <h2>Your venture stays yours</h2>
-        <p>What you tell Winn stays between you and Winn &mdash; not shown to other users, not published. Inviting someone never exposes your work; only the invitation reaches them.</p>
-      </section>
-
-      <section>
-        <h2>While Winn is early</h2>
-        <p>Winn is in active development. We may review sessions to improve how it coaches. We don't sell your data, and we don't use it to train AI models.</p>
+        <h2>Deleting your work</h2>
+        <p>You can delete a conversation, a saved document or a venture yourself, from its menu. Deleting a document you shared ends everyone's access to it. Deleting a venture leaves its conversations in your list. To delete your whole account or get a copy of everything, email <a class="inline" href="mailto:winn@winntelligence.ai">winn@winntelligence.ai</a>.</p>
       </section>
 
       <section>
