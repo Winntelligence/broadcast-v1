@@ -4,16 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Winn — your personal venture advisor // Winntelligence</title>
-    <meta name="description" content="Winn is a personal venture advisor. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
+    <meta name="description" content="Winn by Winntelligence is a personal venture advisor for founders and anyone building a venture. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
     <link rel="canonical" href="https://winntelligence.ai/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Winntelligence">
     <meta property="og:url" content="https://winntelligence.ai/">
-    <meta property="og:title" content="Winn — your personal venture advisor">
-    <meta property="og:description" content="Winn is a personal venture advisor. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
+    <meta property="og:title" content="Winn by Winntelligence — your personal venture advisor">
+    <meta property="og:description" content="Winn by Winntelligence is a personal venture advisor for founders and anyone building a venture. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Winn — your personal venture advisor">
-    <meta name="twitter:description" content="Winn is a personal venture advisor. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
+    <meta name="twitter:title" content="Winn by Winntelligence — your personal venture advisor">
+    <meta name="twitter:description" content="Winn by Winntelligence is a personal venture advisor for founders and anyone building a venture. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
     <style>
         :root {
             --bg-main: #0C1526;
@@ -470,6 +470,12 @@
         .msg-img { display: block; max-width: 220px; max-height: 220px; border-radius: 8px; margin-top: 8px; border: 0.5px solid var(--border-accent); }
         .input-hint { font-size: 12.5px; color: var(--text-hint); text-align: center; letter-spacing: 0.02em; }
         /* ── Your-privacy footer band — logged-out intro only (cold + referred) ── */
+        /* v3.17.0: what Winn does, in plain lines, for a first-time visitor (and for search) */
+        .what-winn { display: none; margin-top: 18px; padding-top: 14px; border-top: 0.5px solid rgba(157,176,206,0.14); }
+        #winn-container.intro:not(.authed) .what-winn { display: block; }
+        .what-winn h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--text-main); line-height: 1.45; }
+        .what-winn ul { margin: 0; padding-left: 18px; }
+        .what-winn li { font-size: 13px; color: var(--text-muted); line-height: 1.5; margin: 4px 0; }
         .privacy-band { display: none; border-top: 0.5px solid rgba(157,176,206,0.14); padding-top: 16px; margin-top: 6px; }
         #winn-container.intro:not(.authed) .privacy-band { display: block; }
         .pb-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 9px; }
@@ -875,6 +881,14 @@
                     <div class="pb-items"><span class="pb-anon">No account needed to start</span><span>Never sold or published</span><span>Never used to train AI</span><span class="pb-authed">You choose who sees what you share</span></div>
                     <a class="pb-link" href="privacy.html">How Winn protects your work</a>
                 </div>
+            </div>
+            <div class="what-winn">
+                <h2>Winn by Winntelligence is a personal venture advisor for founders and anyone building a venture.</h2>
+                <ul>
+                    <li>It finds the question underneath the one you came with, and leaves you with a next move.</li>
+                    <li>Sign in and it reads your deck, document or spreadsheet, checks facts on the web with sources, and remembers your venture between conversations.</li>
+                    <li>Keep a venture's conversations together, and share any reply with a partner or advisor to talk it over.</li>
+                </ul>
             </div>
             <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
             <div class="winn-contact">Questions? <a href="mailto:winn@winntelligence.ai">winn@winntelligence.ai</a></div>
@@ -3718,7 +3732,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.16.0';
+window.APP_VERSION = 'v3.17.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
