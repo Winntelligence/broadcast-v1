@@ -854,7 +854,7 @@
             <div class="discuss-hint" id="discussHint">The comment is in the box below. Add what you make of it where the cursor is, then send.</div>
             <div class="input-row">
                 <button type="button" class="attach-btn" id="attachBtn" title="Attach a slide, a screenshot, or a whole document (PDF)" onclick="attachClick()"><svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></button>
-                <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" multiple style="display:none" onchange="handleAttachSelect(event)">
+                <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple style="display:none" onchange="handleAttachSelect(event)">
                 <textarea class="winn-input" id="founderInput" placeholder="A hunch, a side project or a company…" rows="1"></textarea>
                 <button class="send-btn" id="sendBtn" onclick="sendMessage()">
                     <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
@@ -862,7 +862,7 @@
             </div>
             <div class="attach-chips" id="attachChips"></div>
             <div class="attach-note" id="attachNote" style="display:none">Leave out customer names and anything under an NDA.</div>
-            <div class="attach-hint" id="attachHint">Working on a deck, doc or spreadsheet? Attach a deck or doc as a PDF with the clip (in PowerPoint: File &rarr; Save As &rarr; PDF), or a spreadsheet as .xlsx or .csv, and Winn reads the whole thing. Its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too, and you can paste a link for Winn to read.</div>
+            <div class="attach-hint" id="attachHint">Working on a deck, doc or spreadsheet? Attach it with the clip: a Word document as .docx, a spreadsheet as .xlsx or .csv, or a deck as a PDF (in PowerPoint: File &rarr; Save As &rarr; PDF). Winn reads the whole thing, and its text stays in this conversation so Winn can keep working from it. Screenshots and pasted text work too, and you can paste a link for Winn to read.</div>
             <div class="starter-block">
                 <div class="starter-chips" id="starterChips">
                     <button class="chip" data-fill="I'm exploring an idea: ">Explore an idea</button>
@@ -3339,7 +3339,87 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         function fileExt(f) { const m = /\.([a-z0-9]+)$/i.exec((f && f.name) || ''); return m ? m[1].toLowerCase() : ''; }
         function isSheetFile(f) { const e = fileExt(f); return e === 'xlsx' || e === 'csv'; }
         function isOldSheetFile(f) { const e = fileExt(f); return e === 'xls' || e === 'xlsm' || e === 'ods' || e === 'numbers'; }
-        function attachable(f) { return isSheetFile(f) || isOldSheetFile(f) || ATTACH_TYPES.includes(f.type); }
+        function attachable(f) { return isSheetFile(f) || isOldSheetFile(f) || isWordFile(f) || isOldWordFile(f) || ATTACH_TYPES.includes(f.type); }
+        // v3.18.0: a Word document (.docx). The browser turns it into text with
+        // mammoth (served from this site, vendor/), and only the text goes to Winn.
+        const WORD_TYPE = 'text/x-winn-word';
+        const WORD_MAX_BYTES = 10 * 1024 * 1024;
+        const MAMMOTH_SRC = 'vendor/mammoth-1.13.1.browser.min.js';
+        let _mammothP = null;
+        function loadMammoth() {
+            if (window.mammoth) return Promise.resolve(window.mammoth);
+            if (!_mammothP) {
+                _mammothP = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = MAMMOTH_SRC;
+                    s.onload = () => window.mammoth ? resolve(window.mammoth) : reject(new Error('mammoth did not load'));
+                    s.onerror = () => { _mammothP = null; reject(new Error('mammoth did not load')); };
+                    document.head.appendChild(s);
+                });
+            }
+            return _mammothP;
+        }
+        function isWordFile(f) { return fileExt(f) === 'docx'; }
+        function isOldWordFile(f) { const e = fileExt(f); return e === 'doc' || e === 'docm' || e === 'dotx' || e === 'rtf' || e === 'odt' || e === 'pages'; }
+        async function readWord(file) {
+            const mammoth = await loadMammoth();
+            const buf = await file.arrayBuffer();
+            const u8 = new Uint8Array(buf);
+            // A .docx is a zip ("PK"). A locked or older Word file is a different container.
+            if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) throw new Error('password-protected or older format');
+            if (!(u8[0] === 0x50 && u8[1] === 0x4B)) throw new Error('not a docx file');
+            let pictures = 0;
+            const r = await mammoth.convertToHtml({ arrayBuffer: buf }, {
+                styleMap: ["p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h2:fresh"],
+                convertImage: mammoth.images.imgElement(() => { pictures++; return Promise.resolve({ src: '' }); })
+            });
+            return wordHtmlToText((r && r.value) || '', { maxChars: PDF_TEXT_MAX, pictures });
+        }
+        // The text copy: headings marked with #, lists with - or 1., tables row by
+        // row with | between cells. Pictures and comments are left out.
+        function wordHtmlToText(html, opts) {
+            opts = opts || {};
+            const MAX = opts.maxChars || 60000;
+            const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+            const out = [];
+            const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+            const isList = (el) => el && el.nodeType === 1 && /^(ul|ol)$/i.test(el.tagName);
+            function walk(kids, depth) {
+                for (const el of kids) {
+                    const tag = el.tagName.toLowerCase();
+                    if (/^h[1-6]$/.test(tag)) { const t = clean(el.textContent); if (t) out.push('#'.repeat(+tag[1]) + ' ' + t); }
+                    else if (tag === 'ul' || tag === 'ol') {
+                        const lines = [];
+                        (function list(l, d) {
+                            let n = 0;
+                            for (const li of l.children) {
+                                if (li.tagName.toLowerCase() !== 'li') continue;
+                                n++;
+                                const own = clean(Array.from(li.childNodes).filter(c => !isList(c)).map(c => c.textContent).join(' '));
+                                if (own) lines.push('  '.repeat(d) + (l.tagName.toLowerCase() === 'ol' ? n + '. ' : '- ') + own);
+                                Array.from(li.children).filter(isList).forEach(sub => list(sub, d + 1));
+                            }
+                        })(el, depth);
+                        if (lines.length) out.push(lines.join('\n'));
+                    } else if (tag === 'table') {
+                        const rows = [];
+                        for (const tr of el.querySelectorAll('tr')) {
+                            const cells = Array.from(tr.children).map(td => clean(td.textContent));
+                            if (cells.some(Boolean)) rows.push(cells.join(' | '));
+                        }
+                        if (rows.length) out.push('[table]\n' + rows.join('\n') + '\n[end of table]');
+                    } else if (tag === 'blockquote') walk(Array.from(el.children), depth);
+                    else { const t = clean(el.textContent); if (t) out.push(t); }
+                }
+            }
+            walk(Array.from(doc.body.children), 0);
+            let text = out.join('\n\n');
+            if (opts.pictures) text += '\n\n(' + opts.pictures + (opts.pictures === 1 ? ' picture' : ' pictures') + ' in the document, not included.)';
+            let cut = false;
+            if (text.length > MAX) { text = text.slice(0, MAX) + '\n(the rest of the document was cut off here)'; cut = true; }
+            const words = out.length ? out.join(' ').split(/\s+/).filter(Boolean).length : 0;
+            return { text: out.length ? text : '', words, cut };
+        }
         async function readSheet(file) {
             const XLSX = await loadSheetJs();
             const buf = await file.arrayBuffer();
@@ -3467,8 +3547,29 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             for (const f of files) {
                 if (pendingAttachments.length >= ATTACH_MAX) break;
                 if (isOldSheetFile(f)) { addMsg('winn', "I read spreadsheets saved as .xlsx or .csv. Save it as .xlsx and attach it again."); continue; }
-                const isDocFile = isSheetFile(f) || f.type === 'application/pdf';
-                if (isDocFile && pendingAttachments.some(a => a.media_type === 'application/pdf' || a.media_type === SHEET_TYPE)) { addMsg('winn', "One document at a time — send this one, then attach the next."); continue; }
+                if (isOldWordFile(f)) { addMsg('winn', "I read Word documents saved as .docx. In Word, use File \u2192 Save As \u2192 Word Document (.docx), then attach it again."); continue; }
+                const isDocFile = isSheetFile(f) || isWordFile(f) || f.type === 'application/pdf';
+                if (isDocFile && pendingAttachments.some(a => a.media_type === 'application/pdf' || a.media_type === SHEET_TYPE || a.media_type === WORD_TYPE)) { addMsg('winn', "One document at a time — send this one, then attach the next."); continue; }
+                if (isWordFile(f)) {
+                    if (f.size > WORD_MAX_BYTES) { addMsg('winn', "That Word document is over 10 MB — can you attach a smaller version, or just the part you're working on?"); continue; }
+                    const entry = { media_type: WORD_TYPE, data: '', name: (f.name || 'document.docx').slice(0, 120), words: 0, text: '', cut: false, loading: true };
+                    pendingAttachments.push(entry);
+                    renderAttachChips();
+                    readWord(f).then(r => {
+                        if (!r || !r.text || !r.text.trim()) {
+                            pendingAttachments = pendingAttachments.filter(a => a !== entry);
+                            addMsg('winn', "I couldn't find any text in that Word document. If it's mostly pictures, save it as a PDF and attach that, or paste the text.");
+                        } else { entry.text = r.text; entry.words = r.words; entry.cut = !!r.cut; entry.loading = false; }
+                        renderAttachChips();
+                    }).catch((e) => {
+                        pendingAttachments = pendingAttachments.filter(a => a !== entry);
+                        const pw = /password|older/i.test((e && e.message) || '');
+                        addMsg('winn', pw ? "That file looks password-protected or saved in an older Word format. Save a copy as .docx without a password, or paste the text."
+                                          : "I couldn't open that Word document. Try saving it again as .docx, or paste the text.");
+                        renderAttachChips();
+                    });
+                    continue;
+                }
                 if (isSheetFile(f)) {
                     if (f.size > SHEET_MAX_BYTES) { addMsg('winn', "That spreadsheet is over 10 MB — can you attach a smaller version, or just the sheets you're working on?"); continue; }
                     const entry = { media_type: SHEET_TYPE, data: '', name: (f.name || 'spreadsheet.xlsx').slice(0, 120), sheets: 0, text: '', cut: false, loading: true };
@@ -3530,7 +3631,13 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             pendingAttachments.forEach((a, i) => {
                 const chip = document.createElement('div');
                 chip.className = 'attach-chip';
-                if (a.media_type === SHEET_TYPE) {
+                if (a.media_type === WORD_TYPE) {
+                    chip.className = 'attach-chip doc';
+                    const nm = document.createElement('span'); nm.className = 'doc-name'; nm.textContent = a.name;
+                    const mt = document.createElement('span'); mt.className = 'doc-meta';
+                    mt.textContent = a.loading ? 'reading…' : (a.words.toLocaleString('en-US') + (a.words === 1 ? ' word' : ' words') + (a.cut ? ' · cut to fit' : ''));
+                    chip.appendChild(nm); chip.appendChild(mt);
+                } else if (a.media_type === SHEET_TYPE) {
                     chip.className = 'attach-chip doc';
                     const nm = document.createElement('span'); nm.className = 'doc-name'; nm.textContent = a.name;
                     const mt = document.createElement('span'); mt.className = 'doc-meta';
@@ -3554,7 +3661,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 box.appendChild(chip);
             });
             const note = document.getElementById('attachNote');
-            if (note) note.style.display = pendingAttachments.some(a => a.media_type === SHEET_TYPE) ? '' : 'none';
+            if (note) note.style.display = pendingAttachments.some(a => a.media_type === SHEET_TYPE || a.media_type === WORD_TYPE) ? '' : 'none';
         }
         function clearAttachments() { pendingAttachments = []; renderAttachChips(); }
 
@@ -3615,16 +3722,20 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
 
             const pdfAtt = hasAttach ? pendingAttachments.find(a => a.media_type === 'application/pdf') : null;
             const sheetAtt = hasAttach && !pdfAtt ? pendingAttachments.find(a => a.media_type === SHEET_TYPE) : null;
+            const wordAtt = hasAttach && !pdfAtt && !sheetAtt ? pendingAttachments.find(a => a.media_type === WORD_TYPE) : null;
             const imageUrls = hasAttach ? pendingAttachments.filter(a => a.url).map(a => a.url) : null;
             const outAttachments = hasAttach ? pendingAttachments.map(a => a.media_type === 'application/pdf'
                 ? { media_type: a.media_type, data: a.data, name: a.name, pages: a.pages, text: a.text }
                 : a.media_type === SHEET_TYPE
                 ? { media_type: SHEET_TYPE, data: '', name: a.name, sheets: a.sheets, text: a.text }
+                : a.media_type === WORD_TYPE
+                ? { media_type: WORD_TYPE, data: '', name: a.name, words: a.words, text: a.text }
                 : { media_type: a.media_type, data: a.data }) : undefined;
-            const sendText = text || (pdfAtt ? "Here's the whole document — take a look." : (sheetAtt ? "Here's the spreadsheet — take a look." : (hasAttach ? "Here's what I'm working on — take a look." : '')));
+            const sendText = text || ((pdfAtt || wordAtt) ? "Here's the whole document — take a look." : (sheetAtt ? "Here's the spreadsheet — take a look." : (hasAttach ? "Here's what I'm working on — take a look." : '')));
             clearAttachments();
 
             const shownText = sheetAtt ? (text ? text + '\n\n' : '') + '[brought a spreadsheet: ' + sheetAtt.name + ', ' + sheetAtt.sheets + (sheetAtt.sheets === 1 ? ' sheet' : ' sheets') + ']\n<<<DOCUMENT ' + sheetAtt.name + '\n' + sheetAtt.text + '\nEND DOCUMENT>>>'
+                : wordAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + wordAtt.name + ']\n<<<DOCUMENT ' + wordAtt.name + '\n' + wordAtt.text + '\nEND DOCUMENT>>>'
                 : pdfAtt ? (text ? text + '\n\n' : '') + '[brought a document: ' + pdfAtt.name + (pdfAtt.pages ? ', ' + pdfAtt.pages + (pdfAtt.pages === 1 ? ' page' : ' pages') : '') + ']' + (pdfAtt.text ? '\n<<<DOCUMENT ' + pdfAtt.name + '\n' + pdfAtt.text + '\nEND DOCUMENT>>>' : '') : text;
             addMsg('user', shownText, true, imageUrls && imageUrls.length ? imageUrls : null);
             history.push({ role: 'user', content: sendText });
@@ -3732,7 +3843,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.17.0';
+window.APP_VERSION = 'v3.18.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
