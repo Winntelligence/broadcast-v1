@@ -196,7 +196,7 @@
   <select class="k" id="distill-pick" onchange="pickRecent()" title="Recent coaching sessions (metadata only — boundary-safe). Pick one to fill the session_id." style="max-width:340px"><option value="">recent sessions…</option></select>
   <button class="btn" onclick="loadRecent()" title="Load / refresh recent sessions">↻</button>
   <input class="k" id="distill-sid" placeholder="session_id (UUID) — paste and Distill" style="flex:1;min-width:240px">
-  <input class="k" id="distill-since" type="number" min="0" placeholder="from #" title="sinceCount — skip this many messages from the start. Blank or 0 = whole thread. Use e.g. 180 to grab just the tail of a long session without re-rendering the whole thing." style="width:92px">
+  <input class="k" id="distill-since" type="number" min="1" placeholder="start at #" title="The message to start at. Blank or 1 = the whole thread. Type e.g. 181 to read just the tail of a long session, from message 181 on." style="width:100px">
   <button class="btn go" onclick="runDistill()">Distill</button>
   <button class="btn" onclick="clearDistill()">Clear</button>
   <span class="status" id="distill-status" style="color:var(--muted)">reuses the API + admin key above · de-identified only</span>
@@ -343,23 +343,33 @@ async function apiPost(path, body){
 }
 async function runDistill(){
   const sid=(document.getElementById('distill-sid').value||'').trim();
-  const since=Math.max(0, parseInt(document.getElementById('distill-since').value,10)||0);
+  // Dec 25 (8j): the box is the message to START at; the worker skips one fewer.
+  const start=Math.max(1, parseInt(document.getElementById('distill-since').value,10)||1);
+  const since=start-1;
   const st=document.getElementById('distill-status');
   const out=document.getElementById('distill-out');
   const key=document.getElementById('key').value.trim();
   if(!key){ st.textContent='enter the admin key above first'; st.style.color='var(--amber,#e0983a)'; return; }
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sid)){ st.textContent='that is not a session_id (UUID)'; st.style.color='var(--amber,#e0983a)'; return; }
-  st.textContent=(since?('distilling from #'+since+'… '):'distilling… ')+'(10–30s for a long session)'; st.style.color='var(--teal,#5eead4)'; out.hidden=true;
+  st.textContent=(since?('distilling from message '+start+'… '):'distilling… ')+'(10–30s for a long session)'; st.style.color='var(--teal,#5eead4)'; out.hidden=true;
   try{
     const r=await apiPost('/admin/analysis/distill',{sessionId:sid, sinceCount:since});
     const art=r.distilled||JSON.stringify(r,null,2);
     out.textContent=art; out.hidden=false;
     const rng=r.message_range?(' · msgs '+r.message_range[0]+'–'+r.message_range[1]):'';
-    const warn=r.truncated?' · ⚠ TRUNCATED — re-distill the tail with a higher "from #"':'';
+    const warn=r.truncated?' · ⚠ TRUNCATED — re-distill the tail with a later "start at #"':'';
     try{await navigator.clipboard.writeText(art); st.textContent='done — copied'+rng+' ('+(r.total_pulled||'?')+' msgs)'+warn;}
     catch{st.textContent='done'+rng+' ('+(r.total_pulled||'?')+' msgs) — select + copy below'+warn;}
     st.style.color=r.truncated?'var(--amber,#e0983a)':'var(--green,#37d39a)';
-  }catch(e){ st.textContent=e.message; st.style.color='var(--red,#e46a6a)'; out.hidden=true; }
+    // Dec 25 (8k): the new flags show in Needs your call without another Load.
+    try{ renderIntel(await apiGet('/admin/dashboard/intelligence')); }catch(_){}
+  }catch(e){
+    const m=String(e.message||'');
+    st.textContent=/opted_out/.test(m)?"This builder turned the automated summary off, so it can't be summarized."
+      :/privacy_check_failed/.test(m)?"Couldn't check this builder's summary setting, so nothing was read. Try again in a minute."
+      :m;
+    st.style.color='var(--red,#e46a6a)'; out.hidden=true;
+  }
 }
 function clearDistill(){
   const out=document.getElementById('distill-out'); out.textContent=''; out.hidden=true;
@@ -610,12 +620,16 @@ function needsCallHtml(nc, obs){
   if(!nc) return '';
   const P=nc.proposals||[], R=nc.returns||[], L=nc.reliance||[], X=nc.exclusions||[], A=nc.auto||{};
   const nFlags=P.reduce((n,g)=>n+(g.flags||[]).length,0), total=nFlags+R.length+L.length;
-  const run=A.last_run?`Daily summary last ran ${fmtAgo(A.last_run)}${A.last_24h?` · ${A.last_24h} conversation${A.last_24h==1?'':'s'} read in the last day`:''}`:'Daily summary has not run yet';
-  const ex=X.length?` · Left out of the daily summary for now: ${X.map(x=>`${esc(x.who)} <button class="link" data-act="lift" data-email="${esc(x.email)}">Include again</button>`).join(' · ')}`:'';
+  // Dec 25 (8d): the run log says what the last daily run did, even when it found nothing.
+  const RN=nc.runs||{}, RL=RN.last;
+  const run=RL?`Daily summary last ran ${fmtAgo(RL.ran_at)} · ${RL.candidates?`read ${RL.summarized} of ${RL.candidates} conversation${RL.candidates==1?'':'s'}${RL.flags_new?` · ${RL.flags_new} new flag${RL.flags_new==1?'':'s'}`:''}${RL.errors?` · ${RL.errors} didn't finish`:''}`:'nothing new'}`
+    :A.last_run?`Daily summary last ran ${fmtAgo(A.last_run)}${A.last_24h?` · ${A.last_24h} conversation${A.last_24h==1?'':'s'} read in the last day`:''}`:'Daily summary has not run yet';
+  const ex=(X.length?` · Left out of the daily summary for now: ${X.map(x=>`${esc(x.who)} <button class="link" data-act="lift" data-email="${esc(x.email)}">Include again</button>`).join(' · ')}`:'')
+    +((RN.opted_out||[]).length?` · Turned the summary off themselves: ${RN.opted_out.map(esc).join(', ')}`:'');
   const opts=f=>(obs||[]).map(o=>`<option value="${esc(o.id)}"${o.id===f.observation_id?' selected':''}>${esc(o.id)} · ${esc(String(o.title||'').slice(0,46))}</option>`).join('')
     +`<option value="__new"${f.observation_id?'':' selected'}>New card${f.new_title?': '+esc(String(f.new_title).slice(0,40)):''}</option>`;
   const flag=f=>`<div class="nc-flag" data-id="${esc(f.id)}"><span class="nc-cost ${esc(f.cost||'none')}">${NC_COST[f.cost]||'—'}</span>
-    <div class="nc-what"><b>${f.observation_id?esc(f.observation_id)+' · '+esc(f.obs_title||''):'New: '+esc(f.new_title||'')}</b>${f.kind==='counter'?' <small>· went right</small>':''}<div class="nc-note">${esc(f.note||'')}</div></div>
+    <div class="nc-what"><b>${f.observation_id?esc(f.observation_id)+' · '+esc(f.obs_title||''):'New: '+esc(f.new_title||'')}</b>${(f.kind==='counter'||f.kind==='counter_instance')?' <small class="nc-right">· went right (counts for Winn)</small>':''}<div class="nc-note">${esc(f.note||'')}</div></div>
     <div class="nc-act"><select class="nc-obs" aria-label="File under">${opts(f)}</select>
       <select class="nc-axis" aria-label="New card's area"${f.observation_id?' hidden':''}>${NC_AXES.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
       <button data-act="file">File it</button><button class="ghost" data-act="dismiss">Dismiss</button></div></div>`;
@@ -669,6 +683,13 @@ async function intelAct(e){
   b.disabled=true; ncSay('saving…');
   try{
     const r=await apiPost('/admin/intel/decide',body);
+    // Dec 25 (8m): a second instance of the same card on the same messages, said plainly.
+    if(r&&r.ok===false&&r.error==='already_filed'){
+      b.disabled=false;
+      ncSay(a==='add'?`Already filed under ${r.observation_id||'that card'} for this conversation, so nothing was added.`
+                    :`Already filed under ${r.observation_id||'that card'} for this conversation. Dismiss this one, or add to that note.`);
+      return;
+    }
     const NC_ERR={choose_observation:'Choose a card to file it under.',already_flagged:'That card is already flagged on this conversation; file that one instead.',note_needed:'Say what happened, in a line.',title_needed:'Give the new card a title.',not_found:'That conversation was not found.'};
     if(r&&r.ok===false) throw new Error(NC_ERR[r.error]||r.error||'not saved');
     if(a==='add') done='Added and filed under '+(r&&r.observation_id||'the card')+'.';
@@ -827,7 +848,7 @@ sb.auth.onAuthStateChange(async (event, session)=>{
 })();
 </script>
   <script>
-window.APP_VERSION = 'v2.8.1';
+window.APP_VERSION = 'v2.9.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 document.addEventListener('DOMContentLoaded', () => {
   const tag = document.createElement('div');
