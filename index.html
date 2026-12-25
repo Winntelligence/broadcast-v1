@@ -498,7 +498,7 @@
         #winn-container.intro:not(.authed) .intro-heading { font-size: 22px; font-weight: 600; letter-spacing: -0.005em; }
         #winn-container.intro:not(.authed) .hero-lede-wrap #heroSub { margin: 8px auto 0; font-size: 16px; }
         #winn-container.intro:not(.authed) .input-row { position: relative; display: block; }
-        #winn-container.intro:not(.authed) .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; border-radius: 14px; font-size: 16px; }
+        #winn-container.intro:not(.authed) .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; scroll-padding-bottom: 62px; border-radius: 14px; font-size: 16px; }
         #winn-container.intro:not(.authed) .attach-btn { display: flex; position: absolute; left: 12px; bottom: 12px; width: 40px; height: 40px; }
         #winn-container.intro:not(.authed) .send-btn { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 40px; }
         #winn-container.intro:not(.authed) .attach-chips:empty { display: none; }
@@ -522,7 +522,7 @@
         #winn-container.intro.authed .intro-heading { font-size: 22px; font-weight: 600; letter-spacing: -0.005em; }
         #winn-container.intro.authed .signed-in-as { font-size: 12px; margin-top: 4px; }
         #winn-container.intro.authed .input-row { position: relative; display: block; }
-        #winn-container.intro.authed .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; border-radius: 14px; font-size: 16px; }
+        #winn-container.intro.authed .winn-input { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 16px 16px 62px; scroll-padding-bottom: 62px; border-radius: 14px; font-size: 16px; }
         #winn-container.intro.authed .winn-input::placeholder { color: #7b8bab; }
         #winn-container.intro.authed .attach-btn { position: absolute; left: 12px; bottom: 12px; width: 40px; height: 40px; }
         #winn-container.intro.authed .send-btn { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 40px; }
@@ -3678,8 +3678,14 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             if (input.dataset.bound === '1') return;
             input.dataset.bound = '1';
             input.addEventListener('input', function() {
+                // v3.18.1: the front-page and new-conversation box has the clip and send
+                // inside it, over its bottom 62px. Let it grow, and keep the line being
+                // typed above the buttons once it scrolls.
+                const intro = document.getElementById('winn-container').classList.contains('intro');
+                const cap = intro ? Math.max(composerMax, 240, Math.round(window.innerHeight * 0.45)) : composerMax;
                 this.style.height = 'auto';
-                this.style.height = Math.min(this.scrollHeight, composerMax) + 'px';
+                this.style.height = Math.min(this.scrollHeight, cap) + 'px';
+                if (intro && this.selectionEnd === this.value.length) this.scrollTop = this.scrollHeight;
             });
             input.addEventListener('keydown', function(e) {
                 if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
@@ -3843,7 +3849,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.18.0';
+window.APP_VERSION = 'v3.18.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
