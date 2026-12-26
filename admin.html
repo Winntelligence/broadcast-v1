@@ -624,7 +624,7 @@ function needsCallHtml(nc, obs){
   const RN=nc.runs||{}, RL=RN.last;
   const run=RL?`Daily summary last ran ${fmtAgo(RL.ran_at)} · ${RL.candidates?`read ${RL.summarized} of ${RL.candidates} conversation${RL.candidates==1?'':'s'}${RL.flags_new?` · ${RL.flags_new} new flag${RL.flags_new==1?'':'s'}`:''}${RL.errors?` · ${RL.errors} didn't finish`:''}`:'nothing new'}`
     :A.last_run?`Daily summary last ran ${fmtAgo(A.last_run)}${A.last_24h?` · ${A.last_24h} conversation${A.last_24h==1?'':'s'} read in the last day`:''}`:'Daily summary has not run yet';
-  const ex=(X.length?` · Left out of the daily summary for now: ${X.map(x=>`${esc(x.who)} <button class="link" data-act="lift" data-email="${esc(x.email)}">Include again</button>`).join(' · ')}`:'')
+  const ex=(X.length?` · Left out of the daily summary for now: ${X.map(x=>`${esc(x.who)} <button class="link" data-act="lift" data-email="${esc(x.email)}" data-who="${esc(x.who)}">Include again</button>`).join(' · ')}`:'')
     +((RN.opted_out||[]).length?` · Turned the summary off themselves: ${RN.opted_out.map(esc).join(', ')}`:'');
   const opts=f=>(obs||[]).map(o=>`<option value="${esc(o.id)}"${o.id===f.observation_id?' selected':''}>${esc(o.id)} · ${esc(String(o.title||'').slice(0,46))}</option>`).join('')
     +`<option value="__new"${f.observation_id?'':' selected'}>New card${f.new_title?': '+esc(String(f.new_title).slice(0,40)):''}</option>`;
@@ -678,7 +678,11 @@ async function intelAct(e){
   } else if(a==='rely'||a==='notyet'){
     body={type:'reliance',email:row.dataset.email,decision:a==='rely'?'confirm':'dismiss',best:parseInt(row.dataset.best,10)||null}; done=a==='rely'?'Counted as relying.':'Set aside for now.';
   } else if(a==='watch'){ body={type:'watch',id:b.dataset.id}; done='Marked as read.'; }
-  else if(a==='lift'){ body={type:'exclusion',email:b.dataset.email,active:false}; done='Included in the daily summary again.'; }
+  else if(a==='lift'){
+    // v2.9.1: one stray click shouldn't undo a boundary. The first click asks; the second acts.
+    if(b.dataset.armed!=='1'){ const was=b.textContent; b.dataset.armed='1'; b.textContent='Click again to include '+(b.dataset.who||'them');
+      setTimeout(()=>{ if(b.isConnected&&b.dataset.armed==='1'){ b.dataset.armed=''; b.textContent=was; } },6000); return; }
+    body={type:'exclusion',email:b.dataset.email,active:false}; done='Included in the daily summary again.'; }
   else return;
   b.disabled=true; ncSay('saving…');
   try{
@@ -848,7 +852,7 @@ sb.auth.onAuthStateChange(async (event, session)=>{
 })();
 </script>
   <script>
-window.APP_VERSION = 'v2.9.0';
+window.APP_VERSION = 'v2.9.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 document.addEventListener('DOMContentLoaded', () => {
   const tag = document.createElement('div');

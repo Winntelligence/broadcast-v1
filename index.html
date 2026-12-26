@@ -6,6 +6,7 @@
     <title>Winn — your personal venture advisor // Winntelligence</title>
     <meta name="description" content="Winn by Winntelligence is a personal venture advisor for founders and anyone building a venture. Tell it what you're building or deciding; it finds the question underneath and leaves you with a next move. Free to start.">
     <link rel="canonical" href="https://winntelligence.ai/">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Winntelligence","alternateName":"Winn","url":"https://winntelligence.ai/","logo":"https://winntelligence.ai/logo.png","description":"Winn is a personal venture advisor: it finds the question underneath the one you came with and leaves you with a next move."}</script>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Winntelligence">
     <meta property="og:url" content="https://winntelligence.ai/">
@@ -572,6 +573,20 @@
         #panel-returning.focus-space #takeaways-section { display: none !important; }
         #panel-returning.focus-space .cl-back { display: block; }
         #space-view { display: none; }
+        /* v3.19.0: Your privacy (Privacy v3) */
+        #privacy-section { display: none; }
+        #privacy-section.on { display: block; }
+        #panel-returning.focus-takeaways #privacy-section, #panel-returning.focus-shared #privacy-section,
+        #panel-returning.focus-space #privacy-section { display: none !important; }
+        .pv-box { border: 0.5px solid var(--border-accent); border-radius: 10px; background: var(--bg-surface); }
+        .pv-row { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; border-top: 0.5px solid rgba(157,176,206,0.16); font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+        .pv-row:first-child { border-top: 0; }
+        .pv-row b { color: var(--text-main); font-weight: 600; }
+        .pv-row button { flex: 0 0 auto; padding: 6px 12px; font-size: 12.5px; border-radius: 7px; border: 0.5px solid var(--border-accent); background: none; color: var(--accent-light); cursor: pointer; font-family: var(--font); white-space: nowrap; }
+        .pv-row button:hover { border-color: var(--accent); }
+        .pv-row button:disabled { opacity: 0.5; cursor: default; }
+        .pv-note { font-size: 12px; color: var(--text-hint); margin: 8px 2px 0; line-height: 1.5; }
+        .pv-note a { color: var(--accent-light); text-decoration: none; }
         #panel-returning.focus-space #space-view { display: flex; flex-direction: column; gap: 10px; }
         .sv-notes { background: var(--bg-surface); border: 0.5px solid var(--border-accent); border-radius: 10px; padding: 14px 16px; }
         .sv-notes-text { font-size: 13.5px; line-height: 1.6; color: var(--text-main); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -795,6 +810,11 @@
             <div id="takeaway-cards" class="cl-list"></div>
             <div id="takeaways-foot" class="cl-foot"></div>
         </div>
+        <div id="privacy-section" class="cl-section">
+            <div class="takeaways-head">Your privacy</div>
+            <div class="pv-box"><div class="pv-row" id="pv-summary"></div><div class="pv-row" id="pv-read"></div></div>
+            <div class="pv-note" id="pv-note"></div>
+        </div>
         <div class="trust-strip">What you share stays yours &mdash; never sold, never published. <a href="privacy.html">How Winn handles your data &rarr;</a></div>
     </div>
 
@@ -887,6 +907,7 @@
                 <ul>
                     <li>It finds the question underneath the one you came with, and leaves you with a next move.</li>
                     <li>Sign in and it reads your deck, document or spreadsheet, checks facts on the web with sources, and remembers your venture between conversations.</li>
+                    <li>It writes what you want to keep, such as a plan, a memo or a framework, ready to download or share.</li>
                     <li>Keep a venture's conversations together, and share any reply with a partner or advisor to talk it over.</li>
                 </ul>
             </div>
@@ -1722,6 +1743,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 // No empty session row is created -- openWinn(false) defers
                 // session creation to first send.
                 allSessions = data.sessions || [];
+                myPrivacy = data.privacy || null; // v3.19.0
                 loadSpaces(); // v3.14.0
                 if (landOnComposer) { startNewSession(); return; }
 
@@ -1790,6 +1812,9 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         // ── RETURNING PANEL ──
         // ── SESSION MANAGEMENT (V2.7.4) ──
         let allSessions = [];
+        // v3.19.0 (Privacy v3): { summary_opt_out, team_read } from /sessions/list; null = not available.
+        let myPrivacy = null;
+        function teamMayRead(s) { return (s && typeof s.team_may_read === 'boolean') ? s.team_may_read : !!(myPrivacy && myPrivacy.team_read); }
         let showArchived = false;
         let showAllConvs = false;
         // v3.14.0: ventures (stage B3). mySpaces from list_my_spaces; a new
@@ -2009,6 +2034,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         }
 
         function renderSessionCards() {
+            renderPrivacy(); // v3.19.0
             const cards = document.getElementById('session-cards');
             const foot = document.getElementById('conv-foot');
             const head = document.getElementById('conv-head');
@@ -2060,6 +2086,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 if (session.archived) mk('Unarchive', (s) => archiveSession(s, false));
                 else mk('Archive', (s) => archiveSession(s, true));
                 mk('Export', exportSession);
+                if (myPrivacy) mk(teamMayRead(session) ? 'Don\u2019t let the team read this' : 'Let the team read this', setConversationReading);
                 mk('Delete', confirmDelete, true);
                 cards.appendChild(card);
             });
@@ -2220,6 +2247,43 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
             if (!t || t === current) return;
             const res = await sessionAction('/session/update', { sessionId: session.id, action: 'rename', title: t });
             if (res.ok) { session.title = t.slice(0, 80); renderSessionCards(); }
+        }
+
+        // v3.19.0: whether the Winn team may read this one conversation (Privacy v3).
+        async function setConversationReading(session) {
+            const allow = !teamMayRead(session);
+            const res = await sessionAction('/session/update', { sessionId: session.id, action: allow ? 'team_read_on' : 'team_read_off' });
+            if (res.ok) { session.team_may_read = allow; renderSessionCards(); }
+        }
+        function renderPrivacy() {
+            const sec = document.getElementById('privacy-section');
+            if (!sec) return;
+            if (!myPrivacy) { sec.classList.remove('on'); return; }
+            sec.classList.add('on');
+            const p = myPrivacy;
+            const row = (id, html, label, fn) => {
+                const el = document.getElementById(id); el.innerHTML = '';
+                const t = document.createElement('div'); t.innerHTML = html;
+                const b = document.createElement('button'); b.textContent = label; b.onclick = () => fn(b);
+                el.append(t, b);
+            };
+            row('pv-summary', p.summary_opt_out
+                ? '<b>Automated summary: off.</b> Your conversations are left out of it.'
+                : '<b>Automated summary: on.</b> An automated summary of your conversations, with names taken out, helps us improve Winn. It still describes what you worked on.',
+                p.summary_opt_out ? 'Turn on' : 'Turn off', (b) => savePrivacy(b, { summary_opt_out: !p.summary_opt_out }));
+            row('pv-read', p.team_read
+                ? '<b>Reading your conversations: allowed.</b> The Winn team may read a conversation to fix a specific problem.'
+                : '<b>Reading your conversations: off.</b> The Winn team doesn\u2019t read them.',
+                p.team_read ? 'Turn off' : 'Allow for all', (b) => savePrivacy(b, { team_read: !p.team_read }));
+            document.getElementById('pv-note').innerHTML = 'For one conversation, use \u22ef on it. <a href="privacy.html">How Winn handles your data \u2192</a>';
+        }
+        async function savePrivacy(btn, change) {
+            btn.disabled = true;
+            try {
+                const res = await sessionAction('/privacy/update', change);
+                if (res.ok) { const d = await res.json(); if (d && d.privacy) myPrivacy = d.privacy; renderSessionCards(); return; }
+            } catch (e) {}
+            btn.disabled = false; btn.textContent = 'Not saved \u2014 try again';
         }
 
         async function archiveSession(session, archive) {
@@ -3682,7 +3746,10 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 // inside it, over its bottom 62px. Let it grow, and keep the line being
                 // typed above the buttons once it scrolls.
                 const intro = document.getElementById('winn-container').classList.contains('intro');
-                const cap = intro ? Math.max(composerMax, 240, Math.round(window.innerHeight * 0.45)) : composerMax;
+                // v3.19.0: inside a conversation, a long paste (a draft coming back) gets room too.
+                const roomy = intro || this.value.length > 600;
+                const cap = roomy ? Math.max(composerMax, 240, Math.round(window.innerHeight * 0.45)) : composerMax;
+                this.style.maxHeight = (!intro && roomy) ? cap + 'px' : '';
                 this.style.height = 'auto';
                 this.style.height = Math.min(this.scrollHeight, cap) + 'px';
                 if (intro && this.selectionEnd === this.value.length) this.scrollTop = this.scrollHeight;
@@ -3849,7 +3916,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.18.1';
+window.APP_VERSION = 'v3.19.0';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
