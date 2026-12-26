@@ -626,8 +626,9 @@
         .cl-title { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .cl-meta { flex: 0 0 auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
         .cl-meta .new-word { margin-right: 2px; }
-        .cl-more { flex: 0 0 auto; width: 30px; height: 26px; border-radius: 6px; border: 0.5px solid transparent; background: none; color: var(--text-muted); font-size: 16px; line-height: 1; letter-spacing: 1px; cursor: pointer; font-family: var(--font); }
-        .cl-more:hover, .cl-row.menu .cl-more { border-color: var(--border-accent); color: var(--accent-pale); }
+        /* v3.19.1: the menu button reads as a button (Larry, Dec 26: "way too hard to find and notice"). */
+        .cl-more { flex: 0 0 auto; width: 36px; height: 28px; border-radius: 7px; border: 1px solid var(--border-accent); background: rgba(201,162,39,0.06); color: var(--accent-light); font-size: 18px; font-weight: 700; line-height: 1; letter-spacing: 1px; cursor: pointer; font-family: var(--font); }
+        .cl-more:hover, .cl-row.menu .cl-more { border-color: var(--accent); background: rgba(201,162,39,0.14); color: var(--accent-pale); }
         .cl-row .session-actions { display: none; margin: 0; padding: 0 16px 12px; }
         .cl-row.menu .session-actions, .cl-row.open .session-actions { display: flex; }
         .cl-row .takeaway-body { margin: 0 16px 12px; padding-top: 10px; }
@@ -639,7 +640,7 @@
         .cl-foot .archived-toggle { padding: 10px 2px 0; }
         @media (max-width: 520px) {
             .cl-main { flex-wrap: wrap; row-gap: 2px; }
-            .cl-title { flex-basis: calc(100% - 44px); }
+            .cl-title { flex-basis: calc(100% - 50px); } /* v3.19.1: room for the wider menu button */
             .cl-meta { order: 3; flex-basis: 100%; white-space: normal; }
             .cl-new { width: 100%; }
         }
@@ -2275,7 +2276,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
                 ? '<b>Reading your conversations: allowed.</b> The Winn team may read a conversation to fix a specific problem.'
                 : '<b>Reading your conversations: off.</b> The Winn team doesn\u2019t read them.',
                 p.team_read ? 'Turn off' : 'Allow for all', (b) => savePrivacy(b, { team_read: !p.team_read }));
-            document.getElementById('pv-note').innerHTML = 'For one conversation, use \u22ef on it. <a href="privacy.html">How Winn handles your data \u2192</a>';
+            document.getElementById('pv-note').innerHTML = 'For one conversation, click \u22ef at the end of its row. <a href="privacy.html">How Winn handles your data \u2192</a>';
         }
         async function savePrivacy(btn, change) {
             btn.disabled = true;
@@ -3916,7 +3917,7 @@ let sessionMode = null;   // 'case_study' when entered via ?mode=case_study
         init();
     </script>
     <script>
-window.APP_VERSION = 'v3.19.0';
+window.APP_VERSION = 'v3.19.1';
 console.log('%cWinntelligence ' + window.APP_VERSION, 'color:#4ade80;font-weight:600');
 </script>
 </body>
